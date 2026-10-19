@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="description" content="食事記録アプリ">
+    <meta name="theme-color" content="#3c6e47">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MealLog">
+    <title>MealLog - 食事記録</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%233c6e47' width='192' height='192'/><text x='50%25' y='50%25' font-size='110' fill='white' text-anchor='middle' dominant-baseline='middle'>🍗</text></svg>">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%233c6e47' width='192' height='192'/><text x='50%25' y='50%25' font-size='110' fill='white' text-anchor='middle' dominant-baseline='middle'>🍗</text></svg>">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- ① 今日の記録 -->
+    <div id="homeScreen" class="screen active">
+        <div class="topbar">
+            <div class="date-nav">
+                <button class="date-arrow" id="prevDayBtn">◀</button>
+                <div class="date-center">
+                    <div class="title" id="todayLabel">今日</div>
+                    <div class="sub" id="periodLabel">スケジュール未設定</div>
+                </div>
+                <button class="date-arrow" id="nextDayBtn">▶</button>
+            </div>
+            <button class="link-btn" id="backToTodayBtn" style="display:none;">今日に戻る</button>
+        </div>
+        <div class="content">
+            <div class="card" style="position:relative;">
+                <div class="section-label">その他を追加（音声/手入力・複数行OK）</div>
+                <div class="field-row" style="align-items:flex-start;">
+                    <textarea id="quickAddInput" class="quick-add-textarea" inputmode="text" placeholder="例）とりむね肉100g&#10;白米 200g&#10;おにぎり（数量を省略すると1個分を記録）"></textarea>
+                </div>
+                <div id="quickAddAmountPanel" class="quick-add-amount-panel"></div>
+                <button class="btn-block" id="quickAddBtn">追加する</button>
+                <div id="quickAddSuggestions" class="suggestion-list"></div>
+            </div>
+
+            <div class="kcal-hero">
+                <span class="kcal-num" id="kcalNum">0</span><span class="kcal-unit">kcal</span>
+                <span class="kcal-goal" id="kcalGoal"></span>
+            </div>
+            <div class="pfc-line" id="pfcLine"></div>
+            <div class="pfc-line" id="fsLine"></div>
+            <div id="salmonBanner"></div>
+
+            <div class="meal-tabs" id="mealTabs"></div>
+
+            <div class="card" id="mealPanelCard">
+                <div class="panel-head">
+                    <div class="section-label" id="mealPanelLabel">メニュー</div>
+                    <button class="link-btn" id="editMealPlanBtn">献立を変更</button>
+                </div>
+                <div id="repeatLastWrap"></div>
+                <div id="mealPanel"></div>
+            </div>
+
+            <details class="card fold-card">
+                <summary class="fold-summary">★ よく使う食品 · ワンタップ追加</summary>
+                <div id="favoriteFoodsList"></div>
+            </details>
+
+            <details class="card fold-card">
+                <summary class="fold-summary">最近使った食品 · ワンタップ追加</summary>
+                <div id="recentFoodsList"></div>
+            </details>
+
+            <div class="card">
+                <div class="section-label">今週のクオータ（主菜の回数）</div>
+                <div id="quotaAlert"></div>
+                <div id="quotaList"></div>
+            </div>
+
+            <div class="card" id="todayLogCard">
+                <div class="section-label">今日の記録</div>
+                <div id="todayLogList"></div>
+            </div>
+
+            <div class="cloud-status" id="homeCloudStatus" data-state="pending">クラウド保存を確認中…</div>
+            <div class="backup-status" id="homeBackupStatus"></div>
+        </div>
+        <div class="fab" id="openAddFoodBtn">+</div>
+    </div>
+
+    <!-- ①-b 新しい食品を記録 -->
+    <div id="addFoodScreen" class="screen">
+        <div class="screen-header">
+            <button class="btn-back" data-back="homeScreen">← 戻る</button>
+            <h2>新しい食品を記録</h2>
+        </div>
+        <div class="content">
+            <div class="meal-tabs" id="mealTabsAdd"></div>
+            <div class="card">
+                <div class="section-label">1行で入力（品名・カロリー・PFC）</div>
+                <div class="paste-box">
+                    <b>品名, カロリー, P, F, C</b> の順で入力（カンマ・読点・スペースどれで区切ってもOK）<br>
+                    例）コンビニ チーズケーキ 310 6 21 24
+                </div>
+                <input type="text" id="oneLineInput" class="text-input" placeholder="品名 カロリー P F C">
+            </div>
+            <div class="card">
+                <div class="section-label">この数値は何あたりの表示？</div>
+                <label class="radio-row">
+                    <input type="radio" name="foodBasis" id="basis100g" value="100g" checked>
+                    <span>100gあたり（実際に食べた量を下で入力）</span>
+                </label>
+                <label class="radio-row">
+                    <input type="radio" name="foodBasis" id="basisPiece" value="piece">
+                    <span>1つあたり（そのまま1つ分を記録）</span>
+                </label>
+                <div id="basisAmountRow" class="form-field" style="margin-top:10px;">
+                    <label>実際に食べた量 (g)</label>
+                    <input type="text" inputmode="decimal" id="basisAmountInput" value="100">
+                </div>
+            </div>
+            <div class="card">
+                <div class="section-label">食物繊維・食塩相当量（わかれば入力・任意）</div>
+                <div class="form-row">
+                    <div class="form-field"><label>食物繊維 (g)</label><input type="text" inputmode="decimal" id="newFiberInput" placeholder="0"></div>
+                    <div class="form-field"><label>食塩相当量 (g)</label><input type="text" inputmode="decimal" id="newSaltInput" placeholder="0"></div>
+                </div>
+            </div>
+            <label class="check-row">
+                <input type="checkbox" id="saveAsFixedCheck" checked>
+                <span>この内容を<b>固定食品</b>として登録する（次回から選んで使える）</span>
+            </label>
+            <button class="btn-block" id="submitOneLineBtn">記録する</button>
+        </div>
+    </div>
+
+    <!-- ③ 推移グラフ -->
+    <div id="graphScreen" class="screen">
+        <div class="screen-header">
+            <h2>推移</h2>
+        </div>
+        <div class="content">
+            <div class="chart-wrap">
+                <div class="chart-title">カロリー / 体重（直近14日）</div>
+                <canvas id="trendChart" height="160"></canvas>
+            </div>
+            <div class="chart-wrap">
+                <div class="chart-title">PFC平均達成率（直近7日）</div>
+                <div class="macro-bars" id="pfcAvgBars"></div>
+            </div>
+            <div class="chart-wrap">
+                <div class="chart-title">食物繊維 / 食塩相当量（直近7日）· 目標：繊維25g以上 / 塩7g未満</div>
+                <canvas id="fiberSaltChart" height="160"></canvas>
+            </div>
+            <div class="stat-grid" id="statGrid"></div>
+        </div>
+    </div>
+
+    <!-- ④ 体重記録 -->
+    <div id="weightScreen" class="screen">
+        <div class="screen-header">
+            <h2>体重</h2>
+        </div>
+        <div class="content">
+            <div class="card">
+                <div class="section-label">今日の体重</div>
+                <div class="field-row">
+                    <input type="number" id="weightInput" step="0.1" placeholder="例）68.2">
+                    <span class="unit-label">kg</span>
+                </div>
+                <button class="btn-block" id="saveWeightBtn">記録する</button>
+            </div>
+            <div class="card">
+                <div class="section-label">履歴</div>
+                <div id="weightHistoryList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ⑤ 設定ハブ -->
+    <div id="settingsScreen" class="screen">
+        <div class="screen-header">
+            <h2>設定</h2>
+        </div>
+        <div class="content">
+            <button class="menu-btn" data-nav="mealPlanScreen">🍱 献立の編集</button>
+            <button class="menu-btn" data-nav="foodsScreen">🍗 固定食品一覧（PFCの修正）</button>
+            <button class="menu-btn" data-nav="scheduleScreen">📅 PFC設定</button>
+            <button class="menu-btn" data-nav="exportScreen">📋 週次まとめをコピー</button>
+            <button class="menu-btn" data-nav="backupScreen">💾 データのバックアップ</button>
+        </div>
+    </div>
+
+    <!-- データのバックアップ -->
+    <div id="backupScreen" class="screen">
+        <div class="screen-header">
+            <button class="btn-back" data-back="settingsScreen">← 戻る</button>
+            <h2>データのバックアップ</h2>
+        </div>
+        <div class="content">
+            <div class="card cloud-card">
+                <div class="section-label">☁ クラウド自動保存</div>
+                <div id="cloudSyncStatus" class="cloud-status" data-state="pending">クラウド保存を確認中…</div>
+                <div class="food-meta">
+                    記録は暗号化してCloudflareにも自動保存されます。端末を紛失しても、下の復旧コードで元に戻せます。
+                </div>
+                <div class="recovery-code" id="cloudRecoveryCode">未作成</div>
+                <div class="food-meta recovery-saved" id="cloudRecoverySaved"></div>
+                <div class="form-row">
+                    <button class="btn-block" id="cloudRecoverySaveBtn">復旧コードをファイル保存</button>
+                    <button class="btn-block secondary" id="cloudRecoveryCopyBtn">コピー</button>
+                </div>
+                <div class="section-label" style="margin-top:18px;">別の端末・消失後に復元</div>
+                <input type="text" id="cloudRecoveryInput" class="text-input" autocomplete="off" autocapitalize="off"
+                    spellcheck="false" placeholder="復旧コードを貼り付け">
+                <button class="btn-block secondary" id="cloudRecoveryConnectBtn" style="margin-top:8px;">クラウドから復元する</button>
+                <div id="cloudRecoveryMessage" class="food-meta" style="margin-top:6px;"></div>
+            </div>
+            <div class="card">
+                <div class="section-label">バックアップを保存</div>
+                <div class="food-meta">
+                    記録・体重・固定食品・設定をすべて1つのファイルに保存します。
+                    iPhoneの「ホーム画面に追加」した状態は稀にデータが消えることがあるため、
+                    定期的（週1回など）にバックアップを取ることを強くおすすめします。
+                </div>
+                <button class="btn-block" id="backupSaveBtn" style="margin-top:10px;">💾 バックアップファイルを保存</button>
+                <div class="backup-status" id="backupScreenStatus" style="margin-top:10px;"></div>
+                <div class="food-meta" id="persistStatus" style="margin-top:6px;"></div>
+            </div>
+            <div class="card">
+                <div class="section-label">バックアップから復元</div>
+                <div class="food-meta">保存したバックアップファイルを選ぶと、今のデータに復元します（今のデータは上書きされます）。</div>
+                <input type="file" id="backupRestoreInput" accept="application/json" style="margin-top:10px;">
+                <div id="backupRestoreMsg" class="food-meta" style="margin-top:6px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 献立の編集 -->
+    <div id="mealPlanScreen" class="screen">
+        <div class="screen-header">
+            <button class="btn-back" data-back="settingsScreen">← 戻る</button>
+            <h2>献立の編集</h2>
+        </div>
+        <div class="content">
+            <div class="meal-tabs" id="mealPlanTabs"></div>
+            <div id="mealPlanBody"></div>
+            <button class="btn-block secondary" id="mealPlanResetBtn">献立を初期状態に戻す</button>
+        </div>
+    </div>
+
+    <!-- 食品マスタ -->
+    <div id="foodsScreen" class="screen">
+        <div class="screen-header">
+            <button class="btn-back" data-back="settingsScreen">← 戻る</button>
+            <h2>固定食品一覧</h2>
+        </div>
+        <div class="content">
+            <div class="card">
+                <div class="section-label">登録済みの食品</div>
+                <div class="food-meta" id="foodsAddHint" style="margin-bottom:8px;"></div>
+                <input type="search" id="foodSearchInput" class="text-input" placeholder="品名・読みで検索" style="margin-bottom:10px;">
+                <div id="foodsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PFC設定 -->
+    <div id="scheduleScreen" class="screen">
+        <div class="screen-header">
+            <button class="btn-back" data-back="settingsScreen">← 戻る</button>
+            <h2>PFC設定</h2>
+        </div>
+        <div class="content">
+            <div class="card">
+                <div class="section-label">休み日の曜日</div>
+                <div class="day-toggle-row" id="restDayToggles">
+                    <label class="day-toggle"><input type="checkbox" value="0"><span>日</span></label>
+                    <label class="day-toggle"><input type="checkbox" value="1"><span>月</span></label>
+                    <label class="day-toggle"><input type="checkbox" value="2"><span>火</span></label>
+                    <label class="day-toggle"><input type="checkbox" value="3"><span>水</span></label>
+                    <label class="day-toggle"><input type="checkbox" value="4"><span>木</span></label>
+                    <label class="day-toggle"><input type="checkbox" value="5"><span>金</span></label>
+                    <label class="day-toggle"><input type="checkbox" value="6"><span>土</span></label>
+                </div>
+                <div class="food-meta" style="margin-top:6px;">チェックした曜日が「休み日」として扱われます</div>
+            </div>
+            <div class="card">
+                <div class="section-label">まとめて貼り付けで追加</div>
+                <textarea id="bulkPeriodInput" class="paste-textarea" style="height:160px;" placeholder="## 2026/8/31〜2026/9/13&#10;- 2,300〜2,400 kcal&#10;- P：135g&#10;- F：60g&#10;- C：305〜330g&#10;&#10;## 2026/9/14〜2026/11/8&#10;- 2,500 kcal&#10;- P：135g&#10;- F：60g&#10;- C：355g"></textarea>
+                <button class="btn-block" id="bulkAddPeriodBtn">📋 まとめて追加</button>
+                <div class="food-meta" style="margin-top:6px;">「開始日〜終了日」の見出し＋kcal/P/F/Cの箇条書きを複数期間分まとめて貼り付けられます。数値は「2,300〜2,400」のように範囲指定すると中央値で登録されます。トレ日/休み日は同じ値になります（区別が必要な期間は下のフォームで個別に編集してください）。</div>
+            </div>
+            <div class="card" id="periodFormCard">
+                <div class="section-label" id="periodFormLabel">新しい期間を追加</div>
+                <div class="form-row">
+                    <div class="form-field"><label>開始日</label><input type="date" id="periodStartInput"></div>
+                    <div class="form-field"><label>終了日</label><input type="date" id="periodEndInput"></div>
+                </div>
+                <label class="check-row" style="margin-top:12px;">
+                    <input type="checkbox" id="weeklyModeCheck">
+                    <span><b>曜日ごとに目標を設定する</b>（チェックなし＝トレ日/休み日の2種類）</span>
+                </label>
+                <div id="trainRestFields">
+                    <div class="section-label" style="margin-top:12px;">トレ日の目標（休み日以外）</div>
+                    <div class="form-row">
+                        <div class="form-field"><label>kcal</label><input type="text" inputmode="decimal" id="periodTrainKcalInput"></div>
+                        <div class="form-field"><label>P (g)</label><input type="text" inputmode="decimal" id="periodTrainPInput"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-field"><label>F (g)</label><input type="text" inputmode="decimal" id="periodTrainFInput"></div>
+                        <div class="form-field"><label>C (g)</label><input type="text" inputmode="decimal" id="periodTrainCInput"></div>
+                    </div>
+                    <div class="section-label" style="margin-top:12px;">休み日の目標</div>
+                    <div class="form-row">
+                        <div class="form-field"><label>kcal</label><input type="text" inputmode="decimal" id="periodRestKcalInput"></div>
+                        <div class="form-field"><label>P (g)</label><input type="text" inputmode="decimal" id="periodRestPInput"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-field"><label>F (g)</label><input type="text" inputmode="decimal" id="periodRestFInput"></div>
+                        <div class="form-field"><label>C (g)</label><input type="text" inputmode="decimal" id="periodRestCInput"></div>
+                    </div>
+                </div>
+                <div id="weeklyFields" style="display:none;"></div>
+                <button class="btn-block" id="addPeriodBtn">追加する</button>
+                <button class="btn-block secondary" id="cancelPeriodEditBtn" style="display:none;">編集をやめる</button>
+            </div>
+            <div class="card">
+                <div class="section-label">登録済みの期間</div>
+                <div id="periodsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 週次まとめをコピー -->
+    <div id="exportScreen" class="screen">
+        <div class="screen-header">
+            <button class="btn-back" data-back="settingsScreen">← 戻る</button>
+            <h2>週次まとめをコピー</h2>
+        </div>
+        <div class="content">
+            <div class="card">
+                <div class="section-label">出力するテキスト（直近7日間）</div>
+                <textarea id="exportPreview" class="paste-textarea" style="height:280px;" readonly></textarea>
+            </div>
+            <button class="btn-block" id="copyExportBtn">📋 このテキストをコピーする</button>
+            <div class="food-meta">「この1週間の食事内容から改善点を教えて」とChatGPT/Claudeに貼り付けるだけで相談できます。</div>
+        </div>
+    </div>
+
+    <!-- データが空の状態で起動したときの復元導線（初回起動 or iOSによる消失） -->
+    <div id="recoveryOverlay" class="recovery-overlay" hidden>
+        <div class="recovery-box">
+            <div class="recovery-title">⚠ 記録データが見つかりません</div>
+            <div class="recovery-text">
+                保存されていた記録・体重・固定食品が読み込めませんでした。<br><br>
+                <b>以前このアプリを使っていた場合</b>、iPhoneが保存領域を消してしまった可能性があります。
+                バックアップファイルから元に戻せます。
+            </div>
+            <button class="btn-block" id="recoveryCloudBtn">☁ 復旧コードでクラウドから戻す</button>
+            <button class="btn-block" id="recoveryRestoreBtn">💾 バックアップから復元する</button>
+            <button class="btn-block secondary" id="recoveryFreshBtn" style="margin-top:8px;">初めて使うので、このまま開始</button>
+        </div>
+    </div>
+
+    <!-- 下部タブナビ -->
+    <nav class="tabbar">
+        <button class="tab-item active" data-nav="homeScreen"><span>🍽️</span>記録</button>
+        <button class="tab-item" data-nav="weightScreen"><span>⚖️</span>体重</button>
+        <button class="tab-item" data-nav="graphScreen"><span>📈</span>グラフ</button>
+        <button class="tab-item" data-nav="settingsScreen"><span>⚙️</span>設定</button>
+    </nav>
+
+    <script src="js/utils.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/nav.js"></script>
+    <script src="js/main.js"></script>
+    <script src="js/addfood.js"></script>
+    <script src="js/foods.js"></script>
+    <script src="js/schedule.js"></script>
+    <script src="js/mealplan.js"></script>
+    <script src="js/graph.js"></script>
+    <script src="js/weight.js"></script>
+    <script src="js/export.js"></script>
+    <script src="js/cloud-config.js"></script>
+    <script src="js/cloud-sync.js"></script>
+    <script src="js/backup.js"></script>
+</body>
+</html>

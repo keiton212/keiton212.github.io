@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="description" content="ジムトレーニング記録アプリ">
+    <meta name="theme-color" content="#1f2937">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="GymTracker">
+    <title>GymTracker - トレーニング記録</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%231f2937' width='192' height='192'/><text x='50%' y='50%' font-size='120' fill='white' text-anchor='middle' dominant-baseline='middle' font-weight='bold'>💪</text></svg>">
+    <link rel="icon" type="image/png" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%231f2937' width='192' height='192'/><text x='50%' y='50%' font-size='120' fill='white' text-anchor='middle' dominant-baseline='middle' font-weight='bold'>💪</text></svg>">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- ホーム画面 -->
+    <div id="homeScreen" class="screen active">
+        <div class="home-content">
+            <div class="header">
+                <h1>GymTracker</h1>
+            </div>
+
+            <div id="memoCard" class="memo-card" hidden></div>
+
+            <div id="backupReminderCard" class="backup-reminder"></div>
+
+            <button id="startBtn" class="btn-primary btn-large">トレーニング開始</button>
+            <p class="home-voice-link"><a href="#" id="startVoiceLink">声でトレーニングを記録</a></p>
+
+            <div class="action-buttons">
+                <button id="menuEditBtn" class="btn-secondary">メニュー編集</button>
+                <button id="historyBtn" class="btn-secondary">過去データ</button>
+            </div>
+
+            <div id="milestoneCard" class="milestone-card"></div>
+
+            <div id="tipCard" class="tip-card"></div>
+        </div>
+    </div>
+
+    <!-- トレーニング画面 -->
+    <div id="trainingScreen" class="screen">
+        <div class="training-header">
+            <button class="btn-back">← 戻る</button>
+            <h2 id="trainingDayLabel">トレーニング</h2>
+        </div>
+
+        <div class="training-date-row">
+            <span class="training-date-label">記録日</span>
+            <div class="training-date-buttons">
+                <button type="button" class="date-offset-btn" data-offset="2">一昨日</button>
+                <button type="button" class="date-offset-btn" data-offset="1">昨日</button>
+                <button type="button" class="date-offset-btn active" data-offset="0">今日</button>
+            </div>
+        </div>
+
+        <div class="timer-card">
+            <div class="timer-display">
+                <span id="timerValue">70:00</span>
+            </div>
+            <div class="timer-controls">
+                <button id="timerStartBtn" class="btn-secondary">開始</button>
+                <button id="timerPauseBtn" class="btn-secondary" style="display:none;">一時停止</button>
+                <button id="timerResetBtn" class="btn-secondary">リセット</button>
+            </div>
+        </div>
+
+        <button id="focusModeBtn" class="btn-primary">🔥 集中モードで記録</button>
+
+        <div class="recording-section">
+            <h3>記録</h3>
+            <div id="exerciseList" class="exercise-list">
+                <!-- 種目ごとの記録フォームが動的に挿入される -->
+            </div>
+        </div>
+
+        <section class="voice-panel" id="voicePanel">
+            <div class="voice-panel__head">
+                <h3>声で記録</h3>
+                <span id="voiceElapsed" class="voice-elapsed">00:00</span>
+            </div>
+            <p id="voiceStatus" class="voice-status" role="status">音声を準備しています…</p>
+            <p id="voiceHint" class="voice-hint">接続中です</p>
+            <div class="voice-live">
+                <p id="voiceHeard">聞き取り：まだありません</p>
+                <p id="voiceReply">結果はここに出ます</p>
+                <p id="voiceQueue" class="voice-queue">送信待ち 0</p>
+            </div>
+            <p class="voice-settings-label">認識したセット（タップで修正）</p>
+            <ul id="voiceLiveSets" class="voice-live-sets"></ul>
+            <ul id="voicePendingList" class="voice-pending-list" hidden></ul>
+            <div class="voice-discard-row">
+                <button type="button" id="voiceDiscard" class="btn-secondary voice-discard-btn" disabled>録音を削除してやり直す</button>
+            </div>
+            <div id="voiceDiscardConfirm" class="voice-discard-confirm" hidden>
+                <p>この録音・セット・確認待ちを消します。入力フォームへの反映も取り消します。</p>
+                <div class="voice-confirm-actions">
+                    <button type="button" id="voiceConfirmDiscard" class="voice-btn-danger">削除する</button>
+                    <button type="button" id="voiceDiscardCancel" class="btn-secondary">やめる</button>
+                </div>
+            </div>
+            <div id="voiceConfirmBox" class="voice-confirm-box" hidden>
+                <p id="voiceConfirmSummary"></p>
+                <p class="voice-confirm-ask">これで合っていますか？</p>
+                <p class="note">新しい種目は「合っている」でメニュー登録。「確認待ち」は手入力か「取り消す」です。</p>
+                <div class="voice-confirm-actions">
+                    <button type="button" id="voiceApproveNovel" class="btn-primary">合っている（登録）</button>
+                    <button type="button" id="voiceRejectNovel" class="btn-secondary">取り消す</button>
+                </div>
+            </div>
+            <details class="voice-settings">
+                <summary>声の設定（方式・マイク）</summary>
+                <p id="voiceConnectNote" class="note">接続確認中…</p>
+                <p id="voiceNativeNote" class="note">Safari/PWAでは裏録音・Spotify同時は制限されます。iOSアプリ版なら対応します。</p>
+                <label for="voicePassword">音声接続パスワード</label>
+                <input id="voicePassword" type="password" autocomplete="current-password" placeholder="初回・再設定後に入力">
+                <p class="note">接続後はこの端末に保存して自動接続します。APIキーは入力しません。</p>
+                <button type="button" id="voiceReconnect" class="btn-secondary">再接続</button>
+                <p class="voice-settings-label">認識方式</p>
+                <div class="voice-provider-row" role="group" aria-label="音声処理方式">
+                    <button type="button" id="voiceProviderOpenai" class="voice-chip">OpenAI</button>
+                    <button type="button" id="voiceProviderCodex" class="voice-chip">Codex PC</button>
+                    <button type="button" id="voiceProviderGroq" class="voice-chip">Groq</button>
+                </div>
+                <p id="voiceProviderNote" class="note"></p>
+                <label class="voice-settings-label" for="voiceMic">マイク（DJI Mic Mini）</label>
+                <select id="voiceMic"><option value="">自動（DJIがあれば優先）</option></select>
+                <button type="button" id="voiceMicRefresh" class="btn-secondary">マイク一覧を更新</button>
+                <p id="voiceMicActive" class="note">使用中：—</p>
+                <p class="note">DJIを接続してから「マイク一覧を更新」→ 一覧で選んで録音してください。</p>
+            </details>
+        </section>
+
+        <button id="addExerciseBtn" class="btn-secondary">＋ 種目を追加</button>
+
+        <section class="memo-section">
+            <h3>📝 メモ（反省・改善点）</h3>
+            <p class="memo-section-hint">入力すると自動保存されます。次回の同じ部位の日にホーム画面へ表示されます</p>
+            <div id="trainingMemoFields"></div>
+        </section>
+
+        <button id="finishTrainingBtn" class="btn-primary">トレーニング終了</button>
+
+        <div class="voice-dock-spacer" aria-hidden="true"></div>
+        <div class="voice-dock" id="voiceDock">
+            <button type="button" id="voiceStart" class="btn-primary voice-dock-btn" disabled>録音を開始</button>
+            <button type="button" id="voiceStop" class="btn-secondary voice-dock-btn voice-stop" disabled>録音を終了</button>
+            <button type="button" id="voiceConfirm" class="btn-secondary voice-dock-btn" disabled>確認</button>
+            <button type="button" id="voiceSave" class="btn-primary voice-dock-btn" disabled>保存</button>
+        </div>
+
+        <button class="btn-back btn-back-float" aria-label="ホームに戻る">←</button>
+    </div>
+
+    <!-- メニュー編集画面 -->
+    <div id="menuScreen" class="screen">
+        <div class="screen-header">
+            <button class="btn-back">← 戻る</button>
+            <h2 id="menuDayLabel">メニュー編集</h2>
+        </div>
+
+        <div id="menuTabs" class="tabs"></div>
+
+        <div id="menuExerciseList" class="exercise-list"></div>
+
+        <button id="addMenuExerciseBtn" class="btn-secondary">＋ 種目を追加</button>
+
+        <button class="btn-back btn-back-float" aria-label="ホームに戻る">←</button>
+    </div>
+
+    <!-- 集中モード画面 -->
+    <div id="focusScreen" class="screen">
+        <div class="focus-header">
+            <button id="focusExitBtn" class="focus-back-btn">◀ 通常画面</button>
+            <span id="focusProgress" class="focus-progress"></span>
+        </div>
+
+        <div class="focus-timer-row">
+            <span id="focusTimerValue" class="focus-timer-value">70:00</span>
+        </div>
+
+        <div id="focusChoiceSplit" class="focus-choice-split">
+            <div class="focus-choice-split-title">今回はどちらを行いますか？</div>
+            <div id="focusChoiceSplitOptions" class="focus-choice-split-options"></div>
+        </div>
+
+        <div class="focus-card">
+            <div id="focusSetLabel" class="focus-set-label">セット 1 / 3</div>
+            <h2 id="focusExerciseName" class="focus-exercise-name">種目名</h2>
+            <div id="focusChoiceHint" class="focus-choice-hint"></div>
+
+            <div class="focus-value-row">
+                <button id="focusWeightMinus" class="focus-step-btn" aria-label="重量を減らす">−</button>
+                <div class="focus-value"><span id="focusWeightValue">0</span><span class="focus-unit">kg</span></div>
+                <button id="focusWeightPlus" class="focus-step-btn" aria-label="重量を増やす">＋</button>
+            </div>
+
+            <div class="focus-value-row">
+                <button id="focusRepsMinus" class="focus-step-btn" aria-label="回数を減らす">−</button>
+                <div class="focus-value"><span id="focusRepsValue">0</span><span class="focus-unit">回</span></div>
+                <button id="focusRepsPlus" class="focus-step-btn" aria-label="回数を増やす">＋</button>
+            </div>
+
+            <div id="focusRestRow" class="focus-rest-row">
+                <button id="focusRestToggleBtn" class="btn-secondary">レスト開始</button>
+                <span id="focusRestValue" class="focus-rest-value">00:00</span>
+            </div>
+            <div id="focusRestPresets" class="focus-rest-presets"></div>
+        </div>
+
+        <div class="focus-nav-row">
+            <button id="focusPrevBtn" class="btn-secondary focus-prev-btn">◀ 前へ</button>
+            <button id="focusCompleteBtn" class="btn-primary focus-complete-btn">次へ ▶</button>
+        </div>
+
+        <button id="focusMemoBtn" class="focus-memo-btn" type="button">📝 メモを書く</button>
+        <button id="focusLockScreenBtn" class="focus-lockscreen-btn" type="button">🔓 ロック画面操作: OFF</button>
+        <p id="focusHint" class="focus-hint">🎵 音楽を流したまま記録できます。ロック画面から操作したい場合はONに（他アプリの音楽は停止します）</p>
+    </div>
+
+    <!-- 過去データ画面 -->
+    <div id="historyScreen" class="screen">
+        <div class="screen-header">
+            <button class="btn-back">← 戻る</button>
+            <h2>過去データ</h2>
+        </div>
+
+        <div class="backup-section">
+            <div class="backup-protection-row">
+                <span>端末内の自動保護</span>
+                <strong id="localBackupStatus">準備中…</strong>
+            </div>
+            <div id="backupStatusText" class="backup-status-text"></div>
+            <div class="backup-buttons-row">
+                <button id="exportDataBtn" class="btn-secondary" onclick="Backup.save()">バックアップを書き出す</button>
+                <label for="backupRestoreInput" id="importDataBtn" class="btn-secondary backup-restore-label">バックアップから復元</label>
+            </div>
+            <input type="file" id="backupRestoreInput" accept="application/json,.json" onchange="Backup.restoreFromFile(event)" hidden>
+            <p class="backup-help">記録は端末内に自動で世代保存されます。端末の故障・紛失にも備えるには、定期的に書き出したファイルをiCloud Driveなどへ保存してください。</p>
+        </div>
+
+        <div class="memo-export-section">
+            <h3>📝 メモをまとめて取得</h3>
+            <div class="memo-export-buttons">
+                <button type="button" class="btn-secondary memo-export-btn" data-days="7">1週間</button>
+                <button type="button" class="btn-secondary memo-export-btn" data-days="14">2週間</button>
+                <button type="button" class="btn-secondary memo-export-btn" data-days="30">1ヶ月</button>
+                <button type="button" class="btn-secondary memo-export-btn" data-days="all">全部</button>
+            </div>
+            <div id="memoExportResult" class="memo-export-result" hidden>
+                <textarea id="memoExportText" class="memo-export-text" readonly></textarea>
+                <div class="memo-export-actions">
+                    <button type="button" id="memoExportCopy" class="btn-primary">コピー</button>
+                    <button type="button" id="memoExportShare" class="btn-secondary">共有</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="historyTabs" class="tabs"></div>
+
+        <div class="history-content">
+            <p class="history-legend">左が新しい記録です。<span class="legend-up">緑</span>＝前回より伸びた　<span class="legend-best">★</span>＝最高記録</p>
+            <div id="historyTables" class="history-tables"></div>
+            <details class="history-sessions-details">
+                <summary>日付ごとの記録（削除はこちら）</summary>
+                <div id="historySessions"></div>
+            </details>
+            <p id="historyLifetime" class="history-lifetime"></p>
+        </div>
+
+        <button class="btn-back btn-back-float" aria-label="ホームに戻る">←</button>
+    </div>
+
+    <div id="memoSheet" class="memo-sheet-overlay" hidden>
+        <div class="memo-sheet" role="dialog" aria-modal="true" aria-labelledby="memoSheetTitle">
+            <h2 id="memoSheetTitle">メモ</h2>
+            <div id="memoSheetSummary" class="memo-sheet-summary"></div>
+            <div id="memoSheetFields"></div>
+            <button type="button" id="memoSheetClose" class="btn-primary">保存して閉じる</button>
+        </div>
+    </div>
+
+    <div id="recoveryOverlay" class="recovery-overlay" hidden>
+        <div class="recovery-box" role="dialog" aria-modal="true" aria-labelledby="recoveryTitle">
+            <h2 id="recoveryTitle">データを復元できます</h2>
+            <p id="recoveryMessage">保存データが見つかりません。バックアップファイルがあれば、ここから復元できます。</p>
+            <label for="backupRestoreInput" id="recoveryRestoreBtn" class="btn-primary backup-restore-label">バックアップファイルから復元</label>
+            <button id="recoveryFreshBtn" class="btn-secondary" onclick="Backup.startFresh()">新規で始める</button>
+        </div>
+    </div>
+
+    <script src="js/storage.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/milestones.js"></script>
+    <script src="js/migration.js"></script>
+    <script src="js/backup.js"></script>
+    <script src="js/timer.js"></script>
+    <script src="js/history.js"></script>
+    <script src="js/tips.js"></script>
+    <script src="js/vendor/Sortable.min.js"></script>
+    <script src="js/reorder.js"></script>
+    <script src="js/notes.js"></script>
+    <script src="js/menu.js"></script>
+    <script src="js/lockscreen.js"></script>
+    <script src="js/focus.js"></script>
+    <script src="js/ai-voice-config.js"></script>
+    <script src="js/ai-voice-model.js"></script>
+    <script src="js/ai-voice-db.js"></script>
+    <script src="js/ai-voice-audio.js"></script>
+    <script src="js/ai-voice-history.js"></script>
+    <script src="js/gym-native-audio.js"></script>
+    <script src="js/voice-form-sync.js"></script>
+    <script src="js/voice-workout.js?v=50"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

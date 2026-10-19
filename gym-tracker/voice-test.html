@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#071018">
+<title>声で記録 — GymTracker</title>
+<link rel="stylesheet" href="css/voice-test.css">
+</head>
+<body data-mode="connecting">
+<a class="skip" href="#dock">操作ボタンへ</a>
+<main>
+  <header class="topbar">
+    <a class="back" href="index.html">← ホーム（トレーニング開始で声も使えます）</a>
+    <div class="topbar__title">
+      <p class="brand">GymTracker</p>
+      <h1>声で記録</h1>
+    </div>
+  </header>
+
+  <ol class="steps" aria-label="使い方の流れ">
+    <li id="stepConnect" class="steps__item">接続</li>
+    <li id="stepReady" class="steps__item">開始</li>
+    <li id="stepLive" class="steps__item">話す</li>
+    <li id="stepDone" class="steps__item">保存</li>
+  </ol>
+
+  <section class="status-card" id="recording">
+    <div class="status-card__row">
+      <div>
+        <p class="rec-dot" aria-hidden="true"></p>
+        <p class="status-card__phase" id="phase">準備中</p>
+      </div>
+      <p class="status-card__time" id="elapsed">00:00 / 80:00</p>
+    </div>
+    <progress id="progress" max="4800" value="0" aria-label="録音時間"></progress>
+    <p class="status-card__status" id="status" role="status">接続を確認しています…</p>
+    <p class="status-card__hint" id="nextHint">しばらくお待ちください</p>
+    <div class="livebox" aria-live="polite">
+      <p id="heard" class="livebox__heard">聞き取り：まだありません</p>
+      <p id="reply" class="livebox__reply">結果はここに出ます</p>
+    </div>
+  </section>
+
+  <section class="panel panel--sets">
+    <div class="panel__head">
+      <h2>今回のセット</h2>
+      <p id="summary" class="panel__summary">0セット</p>
+    </div>
+    <p id="emptySets" class="empty">録音を始めて、種目・キロ・回数を話してください</p>
+    <ol id="sets" class="set-list"></ol>
+  </section>
+
+  <section class="panel panel--review">
+    <h2>終わったら</h2>
+    <p class="note compact">「筋トレ終了」と言うか、照合して保存します。</p>
+    <ol id="pending" class="pending-list"></ol>
+    <p id="audit" class="audit">照合はまだです</p>
+    <button id="auditBtn" class="btn btn--secondary btn--block">全体を照合</button>
+    <p id="result" class="note compact">録音中断：0件</p>
+  </section>
+
+  <details class="drawer">
+    <summary>言い方の例・登録種目</summary>
+    <ul class="examples">
+      <li><strong>ベンチプレス70キロ8回</strong><span>1セット</span></li>
+      <li><strong>6回</strong><span>次セット</span></li>
+      <li><strong>65キロで8回</strong><span>重量変更</span></li>
+      <li><strong>20キロ10回を3セット</strong><span>まとめ</span></li>
+      <li><strong>ディップス自重で10回8回6回</strong><span>連続</span></li>
+      <li><strong>筋トレ終了</strong><span>終わり</span></li>
+    </ul>
+    <p class="note">「記録」は不要。種目を変えたら重量も言う。</p>
+    <p class="names-line">登録種目：<span id="names">読み込み中…</span></p>
+  </details>
+
+  <details class="drawer">
+    <summary>メニュー・前回の記録</summary>
+    <label class="field" for="menuDay">曜日（保存先）</label>
+    <select id="menuDay"></select>
+    <p id="menuNote" class="note"></p>
+    <div id="menuCards" class="menu-cards"></div>
+  </details>
+
+  <details class="drawer" id="setup">
+    <summary>接続・認識方式</summary>
+    <p id="setupStatus" class="note">接続状態を確認しています。</p>
+    <div id="setupManual">
+      <label class="field" for="endpoint">サービスURL</label>
+      <input id="endpoint" type="url" placeholder="https://gym-tracker-voice.…workers.dev" autocomplete="off">
+      <label class="field" for="password">音声接続パスワード</label>
+      <input id="password" type="password" value="" autocomplete="current-password">
+      <button id="connect" class="btn btn--primary btn--block">再接続する</button>
+      <p class="note">初回は音声接続パスワードを入力してください。接続後はこの端末に保存して自動接続します。APIキーは入力しません。</p>
+    </div>
+    <p class="field">認識の方式（開始前）</p>
+    <div class="provider-row" role="group" aria-label="音声処理方式">
+      <button id="providerOpenai" type="button" class="btn btn--chip">OpenAI</button>
+      <button id="providerCodex" type="button" class="btn btn--chip">Codex PC</button>
+      <button id="providerGroq" type="button" class="btn btn--chip">Groq</button>
+    </div>
+    <p id="providerNote" class="note" role="status"></p>
+  </details>
+
+  <details class="drawer">
+    <summary>マイク・詳細・管理</summary>
+    <label class="field" for="mic">マイク（DJI Mic Mini）</label>
+    <select id="mic"><option value="">自動（DJIがあれば優先）</option></select>
+    <div class="meta-row">
+      <span id="captureStatus">マイク停止</span>
+      <span id="queueStatus">送信待ち 0</span>
+      <span id="wake">画面点灯：—</span>
+    </div>
+    <div class="stack">
+      <button id="retry" class="btn btn--secondary btn--block">未送信・履歴を再試行</button>
+      <button id="new" class="btn btn--secondary btn--block">新しいトレーニング</button>
+    </div>
+    <label class="field" for="sessions">保存済みの音声記録</label>
+    <select id="sessions"></select>
+    <div class="stack stack--2">
+      <button id="loadSession" class="btn btn--secondary">開く</button>
+      <button id="deleteSession" class="btn btn--secondary">削除</button>
+    </div>
+    <div id="deleteConfirm" class="confirm" hidden>
+      <p>この音声記録のセット・確認待ち・録音を消します。通常履歴の分も消えます。</p>
+      <div class="stack stack--2">
+        <button id="confirmDeleteSession" class="btn btn--danger">削除する</button>
+        <button id="cancelDeleteSession" class="btn btn--secondary">やめる</button>
+      </div>
+    </div>
+    <p class="note">診断の書き出しは普段不要です。iPhoneでは保存できないことがあります。</p>
+    <div class="stack stack--2">
+      <button id="export" class="btn btn--ghost">診断JSON</button>
+      <button id="exportAudio" class="btn btn--ghost">一時録音</button>
+    </div>
+  </details>
+</main>
+
+<nav class="dock" id="dock" aria-label="メイン操作">
+  <button id="enable" class="btn btn--primary btn--dock dock-only-ready" disabled>録音を開始</button>
+  <button id="stop" class="btn btn--danger btn--dock dock-only-live" disabled>録音を止める</button>
+  <button id="finalize" class="btn btn--primary btn--dock dock-only-review" disabled>確認して保存</button>
+  <p class="dock__tip dock-only-connecting">上の「接続・認識方式」で接続してください</p>
+  <p class="dock__tip dock-only-done">保存済み。ホームの過去データで確認できます</p>
+</nav>
+
+<script src="js/ai-voice-config.js"></script>
+<script src="js/ai-voice-model.js"></script>
+<script src="js/ai-voice-db.js"></script>
+<script src="js/ai-voice-audio.js"></script>
+<script src="js/ai-voice-menu.js"></script>
+<script src="js/ai-voice-history.js"></script>
+<script src="js/ai-voice.js"></script>
+</body>
+</html>

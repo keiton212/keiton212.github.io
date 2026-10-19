@@ -1,0 +1,2218 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+    background-color: #f3f4f6;
+    color: #1f2937;
+    overflow: hidden;
+    height: 100vh;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+}
+
+/* PCでは実機に近いiPhoneサイズの編集キャンバスとして表示 */
+@media (min-width: 700px) {
+    body {
+        background: #111827;
+    }
+
+    body::before {
+        content: 'Gym Tracker  •  iPhoneプレビュー';
+        position: fixed;
+        top: 18px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        color: #9ca3af;
+        font-size: 13px;
+        letter-spacing: .04em;
+    }
+
+    .screen {
+        width: min(390px, 100vw);
+        height: min(844px, 100vh);
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        animation: none;
+        border: 10px solid #030712;
+        border-radius: 42px;
+        box-shadow: 0 24px 80px rgba(0, 0, 0, .55);
+        padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    }
+
+    .screen.active {
+        transform: translate(-50%, -50%);
+    }
+
+    .screen:not(#homeScreen) {
+        background: #f9fafb;
+    }
+}
+
+button, input {
+    font-family: inherit;
+    touch-action: manipulation;
+}
+
+.draft-notice {
+    margin: 0 16px 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #ecfdf5;
+    color: #047857;
+    font-size: 12px;
+    text-align: center;
+}
+
+.btn-add-alternative {
+    width: 100%;
+    margin-top: 10px;
+    font-size: 12px;
+}
+
+.exercise-choice-label {
+    display: block;
+    margin-top: 10px;
+    color: #4b5563;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.exercise-choice-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
+.exercise-choice-btn { flex: 1; min-width: 0; padding: 10px; border: 1px solid #c7d2fe; border-radius: 9px; background: #fff; color: #3730a3; font-size: 13px; }
+.exercise-choice-btn.active { background: #4f46e5; color: white; border-color: #4f46e5; }
+.btn-menu-add-alternative, .btn-add-alternative { width: 100%; margin-top: 8px; font-size: 12px; }
+
+.screen {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overflow-x: hidden;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    animation: slideIn 0.3s ease-out;
+    z-index: 100;
+}
+
+.screen.active {
+    display: block;
+    z-index: 100;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* ホーム画面 */
+#homeScreen {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+    padding: 20px;
+    padding-top: max(20px, env(safe-area-inset-top));
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    position: relative;
+}
+
+.home-content {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: white;
+    margin-bottom: 20px;
+}
+
+.header h1 {
+    font-size: 28px;
+    font-weight: bold;
+}
+
+.weather-card {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 15px;
+    padding: 20px;
+    margin-bottom: 20px;
+    color: white;
+    backdrop-filter: blur(10px);
+}
+
+.weather-current {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.weather-temp {
+    font-size: 24px;
+    font-weight: bold;
+}
+
+.weather-icon {
+    font-size: 40px;
+}
+
+.daily-forecast {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.forecast-item {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 8px 12px;
+    text-align: center;
+    flex: 1;
+    min-width: 60px;
+    font-size: 12px;
+}
+
+.forecast-time {
+    font-size: 11px;
+    opacity: 0.9;
+    margin-bottom: 4px;
+}
+
+.forecast-icon {
+    font-size: 20px;
+    margin-bottom: 4px;
+}
+
+.forecast-temp {
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.placeholder {
+    color: #9ca3af;
+    text-align: center;
+    padding: 20px;
+}
+
+.tip-card {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-top: 15px;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.backup-reminder {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(255, 200, 80, 0.18);
+    border: 1px solid rgba(255, 200, 80, 0.5);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: #fff;
+}
+
+.backup-reminder:empty {
+    display: none;
+    margin-bottom: 0;
+    padding: 0;
+    border: none;
+}
+
+.btn-backup-now {
+    background: white;
+    color: #92610a;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.milestone-card {
+    text-align: center;
+    margin-top: 15px;
+    padding: 8px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.milestone-card.milestone-highlight {
+    color: #ffe58a;
+    font-weight: bold;
+    font-size: 13px;
+}
+
+/* ボタン */
+.btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    padding: 15px 30px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    width: 100%;
+    min-height: 48px;
+}
+
+.btn-primary:active {
+    transform: scale(0.98);
+}
+
+.btn-large {
+    padding: 18px 30px;
+    font-size: 18px;
+    margin-bottom: 20px;
+}
+
+.btn-secondary {
+    background: white;
+    color: #667eea;
+    border: 2px solid #667eea;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+    min-height: 44px;
+}
+
+.btn-secondary:active {
+    background: #f3f4f6;
+}
+
+.btn-back {
+    background: none;
+    border: none;
+    color: #667eea;
+    font-size: 16px;
+    cursor: pointer;
+    padding: 10px;
+    min-height: 44px;
+}
+
+.btn-back-float {
+    position: fixed;
+    left: 16px;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    z-index: 60;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: white;
+    border: 1px solid #d1d5db;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.action-buttons .btn-secondary {
+    flex: 1;
+    min-width: 150px;
+}
+
+/* トレーニング画面 */
+#trainingScreen {
+    background: white;
+    padding: 20px;
+    padding-top: calc(240px + env(safe-area-inset-top));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+.training-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.training-header h2 {
+    flex: 1;
+    font-size: 18px;
+}
+
+.training-date-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: -10px 0 20px;
+}
+
+.training-date-label {
+    font-size: 12px;
+    color: #6b7280;
+    white-space: nowrap;
+}
+
+.training-date-buttons {
+    display: flex;
+    flex: 1;
+    gap: 6px;
+}
+
+.date-offset-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 0;
+    border: 1px solid #c7d2fe;
+    border-radius: 8px;
+    background: #fff;
+    color: #3730a3;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.date-offset-btn.active {
+    background: #4f46e5;
+    color: white;
+    border-color: #4f46e5;
+}
+
+.timer-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 15px;
+    padding: 20px;
+    margin-bottom: 30px;
+    color: white;
+    text-align: center;
+    position: fixed;
+    top: max(20px, env(safe-area-inset-top));
+    left: 20px;
+    right: 20px;
+    width: calc(100% - 40px);
+    z-index: 50;
+    transition: background 0.3s ease;
+}
+
+.timer-card.warning {
+    background: linear-gradient(135deg, #FF9F43 0%, #FFB347 100%);
+}
+
+.timer-card.critical {
+    background: linear-gradient(135deg, #FF3838 0%, #D63031 100%);
+    animation: pulse 0.5s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.8; }
+}
+
+.timer-display {
+    font-size: 40px;
+    font-weight: bold;
+    margin-bottom: 15px;
+    font-variant-numeric: tabular-nums;
+}
+
+.timer-display #timerValue {
+    cursor: pointer;
+    border-bottom: 2px dashed rgba(255, 255, 255, 0.5);
+    padding-bottom: 2px;
+    outline: none;
+}
+
+.timer-controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.timer-controls .btn-secondary {
+    color: white;
+    border-color: white;
+    background: rgba(255, 255, 255, 0.1);
+    flex: 1;
+    min-width: 90px;
+}
+
+.recording-section {
+    margin-bottom: 30px;
+}
+
+.recording-section h3 {
+    font-size: 16px;
+    margin-bottom: 15px;
+    color: #1f2937;
+}
+
+.exercise-list {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.exercise-record {
+    background: #f3f4f6;
+    border-radius: 10px;
+    padding: 15px;
+}
+
+.exercise-variant { display: block; padding: 8px 0; border-radius: 8px; }
+.exercise-variant.active { background: #eef2ff; outline: 2px solid #818cf8; }
+.exercise-variant-or { display: flex; align-items: center; gap: 6px; margin: 12px 0 4px; }
+.exercise-variant-or-label { color: #6b7280; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+.exercise-variant-or .exercise-name-input { font-size: 14px; border: 1px solid #e5e7eb; }
+
+.exercise-record-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+/* 長押しドラッグ並べ替え */
+.exercise-record {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.exercise-record input,
+.exercise-record textarea,
+.exercise-record [contenteditable] {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.reorder-handle {
+    flex-shrink: 0;
+    width: 28px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    color: #9ca3af;
+    cursor: grab;
+    touch-action: none;
+}
+
+.reorder-chosen {
+    transform: scale(1.03);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.reorder-ghost {
+    opacity: 0.35;
+    background: #e0e7ff;
+    outline: 2px dashed #818cf8;
+}
+
+.reorder-fallback {
+    opacity: 0.95 !important;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.25);
+}
+
+/* 掴んでいる間は種目名だけのコンパクト表示にする */
+.is-reordering .exercise-record > :not(.exercise-record-header) {
+    display: none;
+}
+
+.is-reordering .exercise-record {
+    padding: 8px 12px;
+}
+
+.is-reordering .exercise-record-header {
+    margin-bottom: 0;
+}
+
+.exercise-name-input {
+    flex: 1;
+    font-size: 16px;
+    font-weight: bold;
+    color: #1f2937;
+    border: 1px solid transparent;
+    background: transparent;
+    padding: 8px;
+    border-radius: 6px;
+}
+
+.exercise-name-input:focus {
+    border-color: #667eea;
+    background: white;
+    outline: none;
+}
+
+.btn-delete-exercise {
+    background: none;
+    border: none;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 8px;
+    min-width: 40px;
+    min-height: 40px;
+}
+
+.rest-timer-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: white;
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 12px;
+    min-height: 48px;
+    transition: background 0.2s;
+}
+
+.rest-timer-row.rest-done {
+    background: #fee2e2;
+}
+
+.rest-timer-row label {
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.rest-toggle-btn {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 8px 14px;
+    font-size: 13px;
+    min-height: 40px;
+}
+
+.rest-countdown {
+    margin-left: auto;
+    font-size: 18px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    color: #667eea;
+    text-align: right;
+    cursor: pointer;
+    border-bottom: 1px dashed #667eea;
+    padding: 4px 2px;
+    outline: none;
+}
+
+.rest-preset-row {
+    display: flex;
+    gap: 6px;
+    margin: -6px 0 12px;
+}
+
+.rest-preset-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 0;
+    border: 1px solid #c7d2fe;
+    border-radius: 8px;
+    background: #fff;
+    color: #3730a3;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.rest-preset-btn.active {
+    background: #4f46e5;
+    color: white;
+    border-color: #4f46e5;
+}
+
+.exercise-record-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #6b7280;
+    margin-bottom: 10px;
+    gap: 10px;
+}
+
+.exercise-record-info div {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.exercise-record-info input {
+    width: 60px;
+    padding: 6px 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.btn-weight-step {
+    background: white;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    color: #667eea;
+    font-size: 16px;
+    font-weight: bold;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.btn-sets-step {
+    background: white;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    color: #667eea;
+    font-size: 16px;
+    font-weight: bold;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.set-inputs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.set-input-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+
+.set-input-row label {
+    font-size: 11px;
+    color: #6b7280;
+    min-width: 26px;
+    flex-shrink: 0;
+}
+
+.set-label-with-best {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    min-width: 52px;
+    line-height: 1.15;
+}
+
+.set-best-display {
+    font-size: 10px;
+    font-weight: 700;
+    color: #4f46e5;
+    white-space: nowrap;
+}
+
+.btn-reps-step {
+    background: white;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    color: #667eea;
+    font-size: 14px;
+    font-weight: bold;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.btn-weight-step-set {
+    background: white;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    color: #667eea;
+    font-size: 14px;
+    font-weight: bold;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.btn-same {
+    background: white;
+    border: 1px solid #667eea;
+    color: #667eea;
+    border-radius: 4px;
+    font-size: 11px;
+    padding: 4px 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    min-width: 36px;
+    text-align: center;
+}
+
+.btn-same-spacer {
+    display: inline-block;
+    min-width: 36px;
+    height: 24px;
+    flex-shrink: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.reps-diff {
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+    min-width: 34px;
+    flex-shrink: 0;
+    text-align: right;
+}
+
+.reps-diff.diff-up {
+    color: #10b981;
+}
+
+.reps-diff.diff-down {
+    color: #ef4444;
+}
+
+.reps-diff.diff-even {
+    color: #9ca3af;
+}
+
+/* 灰色の数字＝前回の記録（値としては未入力） */
+.exercise-record input::placeholder {
+    color: #b0b6c0;
+    opacity: 1;
+}
+
+.last-record-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    background: #f9fafb;
+    border: 1px dashed #d1d5db;
+    border-radius: 6px;
+}
+
+.last-record-text {
+    font-size: 11px;
+    color: #6b7280;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.btn-fill-last {
+    background: white;
+    border: 1px solid #667eea;
+    color: #667eea;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 6px 10px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.set-input-row input {
+    flex: 0 0 auto;
+    width: 56px;
+    min-width: 56px;
+    max-width: 56px;
+    padding: 10px 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 16px;
+}
+
+.weight-step-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #6b7280;
+    margin-bottom: 10px;
+}
+
+.weight-step-select {
+    padding: 4px 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.per-set-weight-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #6b7280;
+    margin-bottom: 10px;
+}
+
+.per-set-weight-toggle input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+}
+
+.set-input-row-weighted {
+    gap: 4px;
+}
+
+.set-input-row-weighted .set-weight-input {
+    flex: 0 0 auto;
+    width: 52px;
+    min-width: 52px;
+    max-width: 52px;
+}
+
+.set-input-row-weighted .reps-input {
+    flex: 0 0 auto;
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+}
+
+.set-input-row-weighted .set-weight-unit {
+    font-size: 12px;
+    color: #6b7280;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+#addExerciseBtn {
+    margin-bottom: 20px;
+}
+
+#finishTrainingBtn {
+    margin-top: 10px;
+}
+
+/* 集中モード画面 */
+/* #focusScreen.active のように .active を含めて指定しないと、
+   IDセレクタの詳細度が .screen の display:none より強くなり、
+   非アクティブ時も常に最前面に表示されて他の画面のボタンを覆ってしまう */
+#focusScreen.active {
+    display: flex;
+    flex-direction: column;
+}
+
+#focusScreen {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 20px;
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    min-height: 100vh;
+    color: white;
+}
+
+.focus-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.focus-timer-row {
+    text-align: center;
+    margin-top: 6px;
+}
+
+/* 種目未選択の間は、タイマーやセット入力の代わりに画面いっぱいの上下2分割セレクターを表示する */
+#focusScreen.choosing .focus-timer-row,
+#focusScreen.choosing .focus-card,
+#focusScreen.choosing .focus-nav-row,
+#focusScreen.choosing .focus-lockscreen-btn,
+#focusScreen.choosing .focus-hint {
+    display: none;
+}
+
+.focus-choice-split {
+    display: none;
+    flex: 1;
+    flex-direction: column;
+    margin-top: 10px;
+}
+
+#focusScreen.choosing .focus-choice-split {
+    display: flex;
+}
+
+.focus-choice-split-title {
+    text-align: center;
+    font-size: 14px;
+    opacity: 0.85;
+    margin-bottom: 12px;
+}
+
+.focus-choice-split-options {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+}
+
+.focus-choice-split-option {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 16px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    color: white;
+    font-size: 26px;
+    font-weight: bold;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.focus-choice-split-option:active {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+.focus-exercise-name.focus-exercise-name-changeable {
+    cursor: pointer;
+}
+
+.focus-choice-hint {
+    font-size: 12px;
+    opacity: 0.8;
+    margin-top: -12px;
+}
+
+.focus-timer-value {
+    font-size: 30px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.9;
+}
+
+.focus-back-btn {
+    background: none;
+    border: none;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+    padding: 10px;
+    min-height: 44px;
+}
+
+.focus-progress {
+    font-size: 13px;
+    opacity: 0.8;
+}
+
+.focus-card {
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+    border-radius: 18px;
+    padding: 24px 20px;
+    text-align: center;
+    margin: 10px 0 20px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 20px;
+}
+
+.focus-exercise-name {
+    font-size: 24px;
+    font-weight: bold;
+}
+
+.focus-set-label {
+    font-size: 15px;
+    opacity: 0.85;
+}
+
+.focus-value-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+}
+
+.focus-step-btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    font-size: 26px;
+    font-weight: bold;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.focus-step-btn:active {
+    background: rgba(255, 255, 255, 0.35);
+}
+
+.focus-value {
+    min-width: 110px;
+    font-size: 40px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+}
+
+.focus-unit {
+    font-size: 18px;
+    margin-left: 4px;
+    opacity: 0.8;
+}
+
+#focusWeightValue {
+    cursor: pointer;
+    border-bottom: 2px dashed rgba(255, 255, 255, 0.5);
+    padding-bottom: 2px;
+    outline: none;
+}
+
+.focus-rest-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 10px;
+}
+
+.focus-rest-row.rest-done .focus-rest-value {
+    color: #ffb4b4;
+}
+
+.focus-rest-value {
+    font-size: 28px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.5);
+    padding-bottom: 2px;
+    outline: none;
+}
+
+.focus-rest-presets {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.focus-rest-preset-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 0;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.12);
+    color: white;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.focus-rest-preset-btn.active {
+    background: white;
+    color: #667eea;
+    border-color: white;
+}
+
+.focus-lockscreen-btn {
+    display: block;
+    width: 100%;
+    margin-top: 14px;
+    padding: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.12);
+    color: white;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.focus-lockscreen-btn.active {
+    background: white;
+    color: #667eea;
+    border-color: white;
+}
+
+.focus-nav-row {
+    display: flex;
+    gap: 12px;
+}
+
+.focus-prev-btn {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.15);
+    color: white;
+    border-color: rgba(255, 255, 255, 0.4);
+}
+
+.focus-prev-btn:disabled {
+    opacity: 0.4;
+}
+
+.focus-complete-btn {
+    flex: 2;
+    background: white;
+    color: #667eea;
+}
+
+.focus-hint {
+    text-align: center;
+    font-size: 12px;
+    opacity: 0.75;
+    margin-top: 14px;
+}
+
+/* 過去データ画面 */
+#historyScreen {
+    background: white;
+    padding: 20px;
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+#exportDataBtn {
+    width: 100%;
+    margin-bottom: 15px;
+}
+
+/* メニュー編集画面 */
+#menuScreen {
+    background: white;
+    padding: 20px;
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+.screen-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.screen-header h2 {
+    flex: 1;
+}
+
+.tabs {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 20px;
+    overflow-x: auto;
+    padding-bottom: 10px;
+}
+
+.tab-btn {
+    background: white;
+    border: 2px solid #d1d5db;
+    color: #6b7280;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    white-space: nowrap;
+    transition: all 0.2s;
+    min-height: 40px;
+    min-width: 40px;
+}
+
+.tab-btn.active {
+    background: #667eea;
+    color: white;
+    border-color: #667eea;
+}
+
+.history-content {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.history-session-card {
+    background: #f3f4f6;
+    border-radius: 10px;
+    padding: 15px;
+}
+
+.history-session-date {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: bold;
+    color: #1f2937;
+    margin-bottom: 10px;
+    font-size: 14px;
+}
+
+.btn-delete-session {
+    background: none;
+    border: none;
+    font-size: 16px;
+    cursor: pointer;
+    padding: 4px 8px;
+    min-width: 32px;
+    min-height: 32px;
+}
+
+.history-exercise-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    border-top: 1px solid #e5e7eb;
+    font-size: 13px;
+    gap: 8px;
+}
+
+.history-exercise-row:first-of-type {
+    border-top: none;
+}
+
+.history-exercise-name {
+    flex: 1;
+    color: #1f2937;
+    font-weight: bold;
+}
+
+.history-exercise-weight {
+    color: #667eea;
+    white-space: nowrap;
+}
+
+.history-legend {
+    font-size: 11px;
+    color: #6b7280;
+    margin: 0;
+}
+
+.legend-up {
+    color: #047857;
+    font-weight: bold;
+}
+
+.legend-best {
+    color: #d97706;
+    font-weight: bold;
+}
+
+.history-tables {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.history-exercise-card {
+    background: #f3f4f6;
+    border-radius: 10px;
+    padding: 12px;
+    min-width: 0;
+}
+
+.history-exercise-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.history-exercise-title {
+    font-weight: bold;
+    color: #1f2937;
+    font-size: 14px;
+}
+
+.btn-edit-best {
+    background: white;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    color: #4f46e5;
+    font-size: 11px;
+    padding: 5px 8px;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.history-table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.history-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.history-table th,
+.history-table td {
+    padding: 5px 8px;
+    text-align: center;
+    border-bottom: 1px solid #e5e7eb;
+    background: white;
+}
+
+.history-table thead th {
+    font-size: 11px;
+    color: #6b7280;
+    font-weight: 600;
+    background: #f9fafb;
+}
+
+.history-table .col-set {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    color: #6b7280;
+    font-size: 11px;
+    min-width: 28px;
+}
+
+.history-table tbody .col-set {
+    background: #f9fafb;
+}
+
+.history-table .cell-best {
+    background: #fef3c7;
+    border-right: 2px solid #fcd34d;
+}
+
+.history-table thead .cell-best {
+    color: #92400e;
+}
+
+.history-table td span {
+    display: block;
+    line-height: 1.25;
+}
+
+.cell-weight {
+    font-weight: bold;
+    color: #1f2937;
+}
+
+.cell-weight small {
+    font-weight: normal;
+    color: #6b7280;
+    margin-left: 1px;
+}
+
+.cell-reps,
+.cell-reps-only {
+    color: #374151;
+}
+
+.history-table td.cell-up {
+    background: #d1fae5;
+}
+
+.history-table td.cell-down .cell-reps,
+.history-table td.cell-down .cell-weight {
+    color: #b91c1c;
+}
+
+.history-table td.cell-is-best::after {
+    content: '★';
+    display: block;
+    font-size: 9px;
+    color: #d97706;
+    line-height: 1;
+}
+
+.history-table .cell-empty {
+    color: #d1d5db;
+}
+
+.best-editor {
+    background: white;
+    border: 1px solid #c7d2fe;
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 10px;
+}
+
+.best-editor-help {
+    font-size: 11px;
+    color: #6b7280;
+    margin: 0 0 8px;
+}
+
+.best-editor-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.best-editor-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+}
+
+.best-editor-label {
+    min-width: 48px;
+    color: #6b7280;
+    font-size: 12px;
+}
+
+.best-editor-row input {
+    width: 64px;
+    padding: 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 16px;
+}
+
+.best-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.best-editor-actions button {
+    flex: 1 1 auto;
+    padding: 8px 10px;
+    font-size: 13px;
+    margin: 0;
+}
+
+.history-sessions-details {
+    background: #f9fafb;
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+
+.history-sessions-details summary {
+    font-size: 13px;
+    color: #4b5563;
+    cursor: pointer;
+}
+
+.history-sessions-details[open] summary {
+    margin-bottom: 10px;
+}
+
+.history-sessions-details #historySessions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.history-lifetime {
+    font-size: 12px;
+    color: #6b7280;
+    text-align: center;
+    margin: 0;
+}
+
+.history-exercise-reps {
+    color: #6b7280;
+    white-space: nowrap;
+}
+
+.backup-section {
+    margin-bottom: 16px;
+    padding: 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.backup-protection-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+    font-size: 13px;
+    color: #475569;
+}
+
+.backup-protection-row strong {
+    color: #15803d;
+    font-size: 12px;
+}
+
+.backup-status-text {
+    margin-bottom: 10px;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.backup-status-text.stale {
+    color: #b45309;
+}
+
+.backup-buttons-row {
+    display: flex;
+    gap: 8px;
+}
+
+.backup-buttons-row .btn-secondary {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 8px;
+    font-size: 12px;
+}
+
+.backup-restore-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    text-align: center;
+}
+
+.backup-help {
+    margin: 10px 0 0;
+    color: #64748b;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.backup-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(90px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    max-width: calc(100% - 32px);
+    padding: 10px 16px;
+    color: #fff;
+    background: rgba(15, 23, 42, 0.94);
+    border-radius: 20px;
+    font-size: 13px;
+    text-align: center;
+    z-index: 2100;
+}
+
+.recovery-overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(15, 23, 42, 0.86);
+    z-index: 2000;
+}
+
+.recovery-overlay[hidden] {
+    display: none;
+}
+
+.recovery-box {
+    width: 100%;
+    max-width: 360px;
+    padding: 24px 20px;
+    background: #fff;
+    border-radius: 16px;
+    text-align: center;
+}
+
+.recovery-box h2 {
+    margin: 0 0 12px;
+    font-size: 19px;
+}
+
+.recovery-box p {
+    margin: 0 0 20px;
+    color: #475569;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.recovery-box .btn-primary,
+.recovery-box .btn-secondary {
+    width: 100%;
+}
+
+.recovery-box .btn-primary {
+    margin-bottom: 10px;
+}
+
+.home-voice-link {
+    margin: 10px 0 0;
+    text-align: center;
+}
+.home-voice-link a {
+    color: #0f766e;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.voice-panel {
+    margin: 16px 0 20px;
+    padding: 16px;
+    border-radius: 18px;
+    background: #0f172a;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+}
+.voice-panel__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+.voice-panel h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: #f8fafc;
+}
+.voice-elapsed {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: #94a3b8;
+}
+.voice-status {
+    margin: 0 0 4px;
+    font-weight: 800;
+    font-size: 1.02rem;
+}
+.voice-hint {
+    margin: 0 0 10px;
+    color: #5eead4;
+    font-weight: 700;
+}
+.voice-live {
+    background: #1e293b;
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 1px solid #334155;
+}
+.voice-live p { margin: 0 0 4px; }
+#voiceReply { font-weight: 800; color: #6ee7b7; }
+.voice-queue, .voice-panel .note { color: #94a3b8; font-size: .88rem; }
+.voice-live-sets {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+}
+.voice-live-sets li {
+    padding: 10px 12px;
+    margin: 6px 0 0;
+    border-radius: 12px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    font-weight: 700;
+}
+.voice-set-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    gap: 8px;
+    align-items: center;
+}
+.voice-set-name {
+    font-weight: 800;
+    font-size: .92rem;
+    line-height: 1.3;
+    word-break: break-word;
+}
+.voice-set-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 56px;
+}
+.voice-set-field span {
+    font-size: .72rem;
+    color: #94a3b8;
+    font-weight: 600;
+}
+.voice-set-field input {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 6px;
+    border-radius: 8px;
+    border: 1px solid #475569;
+    background: #0f172a;
+    color: #f8fafc;
+    font-weight: 800;
+    text-align: center;
+}
+.voice-set-delete {
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid #475569;
+    background: #334155;
+    color: #e2e8f0;
+    font-size: .82rem;
+    font-weight: 700;
+}
+.voice-pending-list {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+}
+.voice-pending-list li {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 10px 12px;
+    margin: 6px 0 0;
+    border-radius: 12px;
+    background: rgba(251, 191, 36, .08);
+    border: 1px solid rgba(251, 191, 36, .35);
+    font-size: .88rem;
+    line-height: 1.4;
+}
+.voice-pending-list span { flex: 1; }
+.voice-confirm-box {
+    margin: 0 0 12px;
+    padding: 12px;
+    border-radius: 14px;
+    background: rgba(251, 191, 36, .12);
+    border: 1px solid rgba(251, 191, 36, .45);
+}
+.voice-confirm-ask { font-weight: 800; margin: 8px 0; }
+.voice-confirm-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.voice-discard-row { margin: 0 0 12px; }
+.voice-discard-btn { width: 100%; }
+.voice-discard-confirm {
+    margin: 0 0 12px;
+    padding: 12px;
+    border-radius: 14px;
+    background: rgba(248, 113, 113, .1);
+    border: 1px solid rgba(248, 113, 113, .45);
+}
+.voice-discard-confirm p { margin: 0 0 10px; font-size: .92rem; line-height: 1.45; }
+.voice-btn-danger {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-weight: 800;
+    background: #5a2230;
+    color: #ffd5db;
+    border: 1px solid #8a3d4d;
+}
+.voice-dock-spacer {
+    height: calc(132px + env(safe-area-inset-bottom, 0px));
+}
+.voice-dock {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    display: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 18px;
+    background: rgba(15, 23, 42, .96);
+    border: 1px solid #334155;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+}
+#trainingScreen.active > .voice-dock {
+    display: grid;
+}
+.voice-dock-btn {
+    min-height: 52px;
+    font-weight: 800;
+    border-radius: 14px;
+}
+.voice-stop { background: #7f1d1d !important; color: #fecaca !important; border: 0; }
+body[data-voice-mode="recording"] .voice-dock {
+    border-color: #2dd4bf;
+}
+.voice-settings {
+    margin-top: 12px;
+    border-top: 1px solid #334155;
+    padding-top: 8px;
+}
+.voice-settings summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: #cbd5e1;
+    padding: 8px 0;
+}
+.voice-settings-label {
+    display: block;
+    margin: 10px 0 6px;
+    color: #94a3b8;
+    font-size: .88rem;
+    font-weight: 700;
+}
+.voice-provider-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+.voice-chip {
+    min-height: 44px;
+    border-radius: 12px;
+    border: 1px solid #475569;
+    background: #1e293b;
+    color: #e2e8f0;
+    font-weight: 700;
+}
+.voice-chip.is-selected {
+    border-color: #2dd4bf;
+    color: #5eead4;
+    background: rgba(45, 212, 191, .12);
+}
+.voice-settings select,
+.voice-settings .btn-secondary {
+    width: 100%;
+    margin-top: 6px;
+}
+.voice-settings select {
+    min-height: 48px;
+    border-radius: 12px;
+    border: 1px solid #475569;
+    background: #0b1220;
+    color: #e2e8f0;
+    padding: 10px 12px;
+}
+body[data-voice-mode="recording"] .voice-panel {
+    border-color: #2dd4bf;
+    box-shadow: 0 0 0 1px rgba(45, 212, 191, .25);
+}
+
+/* レスポンシブ */
+@media (max-width: 480px) {
+    .weather-card {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .timer-display {
+        font-size: 34px;
+    }
+
+    .action-buttons .btn-secondary {
+        min-width: 100%;
+    }
+}
+
+.history-scope {
+    margin-left: 6px;
+    font-size: 10px;
+    font-weight: normal;
+    color: #6b7280;
+    background: #e5e7eb;
+    border-radius: 4px;
+    padding: 1px 5px;
+    vertical-align: middle;
+    white-space: nowrap;
+    display: inline-block;
+}
+
+/* トレーニングメモ：ホーム画面の前回メモ（旧・天気カードの位置と大きさ） */
+.memo-card {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 15px;
+    padding: 16px 18px;
+    margin-bottom: 20px;
+    color: white;
+    backdrop-filter: blur(10px);
+}
+
+.memo-card[hidden] {
+    display: none;
+}
+
+.memo-card-title {
+    font-size: 15px;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.memo-card-body {
+    max-height: 210px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.memo-card-label {
+    font-size: 12px;
+    font-weight: bold;
+    opacity: 0.85;
+    margin-bottom: 6px;
+}
+
+.memo-card-item {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    padding: 8px 12px;
+}
+
+.memo-card-item + .memo-card-item {
+    margin-top: 6px;
+}
+
+.memo-card-date {
+    font-size: 11px;
+    opacity: 0.85;
+    margin-bottom: 2px;
+}
+
+.memo-card-text {
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+/* トレーニング画面のメモ欄 */
+.memo-section {
+    background: white;
+    border-radius: 12px;
+    padding: 15px;
+    margin: 15px 0;
+}
+
+.memo-section h3 {
+    font-size: 16px;
+    color: #1f2937;
+    margin-bottom: 4px;
+}
+
+.memo-section-hint {
+    font-size: 12px;
+    color: #6b7280;
+    margin-bottom: 10px;
+}
+
+.memo-field {
+    display: block;
+}
+
+.memo-field + .memo-field {
+    margin-top: 10px;
+}
+
+.memo-field-label {
+    display: block;
+    font-size: 13px;
+    font-weight: bold;
+    color: #4b5563;
+    margin-bottom: 4px;
+}
+
+.memo-textarea {
+    width: 100%;
+    min-height: 72px;
+    padding: 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 16px;
+    line-height: 1.5;
+    font-family: inherit;
+    resize: none;
+    box-sizing: border-box;
+}
+
+.memo-textarea:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+/* 集中モードのメモボタン */
+.focus-memo-btn {
+    display: block;
+    width: 100%;
+    margin-top: 14px;
+    padding: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.12);
+    color: white;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+#focusScreen.choosing .focus-memo-btn {
+    display: none;
+}
+
+/* メモシート（集中モード中・トレーニング終了時） */
+.memo-sheet-overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.6);
+    z-index: 2100;
+}
+
+.memo-sheet-overlay[hidden] {
+    display: none;
+}
+
+.memo-sheet {
+    width: 100%;
+    max-width: 520px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: white;
+    border-radius: 18px 18px 0 0;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+}
+
+.memo-sheet h2 {
+    font-size: 18px;
+    color: #1f2937;
+    margin-bottom: 10px;
+}
+
+.memo-sheet-summary {
+    font-size: 14px;
+    line-height: 1.7;
+    color: #374151;
+    margin-bottom: 10px;
+}
+
+.memo-sheet-summary[hidden] {
+    display: none;
+}
+
+.memo-sheet-ask {
+    margin-top: 8px;
+    font-weight: bold;
+    color: #667eea;
+}
+
+.memo-sheet .btn-primary {
+    width: 100%;
+    margin-top: 14px;
+}
+
+/* 過去データ画面：メモをまとめて取得 */
+.memo-export-section {
+    margin-bottom: 16px;
+    padding: 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.memo-export-section h3 {
+    font-size: 15px;
+    color: #1f2937;
+    margin-bottom: 10px;
+}
+
+.memo-export-buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+
+.memo-export-btn {
+    padding: 8px 0;
+    font-size: 14px;
+}
+
+.memo-export-btn.active {
+    background: #667eea;
+    color: white;
+    border-color: #667eea;
+}
+
+.memo-export-result {
+    margin-top: 10px;
+}
+
+.memo-export-result[hidden] {
+    display: none;
+}
+
+.memo-export-text {
+    width: 100%;
+    height: 220px;
+    padding: 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+    font-family: inherit;
+    box-sizing: border-box;
+    white-space: pre-wrap;
+}
+
+.memo-export-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.memo-export-actions button {
+    flex: 1;
+}
+
+.memo-export-actions button[hidden] {
+    display: none;
+}

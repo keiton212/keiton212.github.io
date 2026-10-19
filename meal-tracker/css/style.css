@@ -1,0 +1,624 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+:root {
+    --bg: #f4f2ec;
+    --panel: #ffffff;
+    --ink: #1e2320;
+    --muted: #6b7268;
+    --line: #dedad0;
+    --accent: #3c6e47;
+    --accent-soft: #e3ede4;
+    --crit: #a4372c;
+    --crit-soft: #f5e1dd;
+    --info: #2f6699;
+    --info-soft: #dde8f5;
+    --warn: #8f6b12;
+    --warn-soft: #f3e8c8;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    height: 100vh;
+    width: 100%;
+    overflow: hidden;
+}
+
+button, input, select, textarea {
+    font-family: inherit;
+    touch-action: manipulation;
+}
+
+.screen {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    will-change: transform;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+}
+
+/* FABが最後のログ行の×ボタンに重なって押せなくなるのを防ぐ */
+#homeScreen {
+    padding-bottom: calc(180px + env(safe-area-inset-bottom));
+}
+
+.screen.active {
+    display: block;
+}
+
+.topbar {
+    padding: max(16px, env(safe-area-inset-top)) 18px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    position: sticky;
+    top: 0;
+    z-index: 5;
+}
+
+.topbar .title { font-size: 18px; font-weight: 700; }
+.topbar .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+.screen-header {
+    padding: max(16px, env(safe-area-inset-top)) 18px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.screen-header h2 { font-size: 17px; font-weight: 700; }
+
+.btn-back {
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+    padding: 4px 0;
+}
+
+.content {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+}
+
+.section-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+}
+
+.kcal-hero { display: flex; align-items: baseline; gap: 6px; }
+.kcal-num { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.kcal-unit { font-size: 13px; color: var(--muted); }
+.kcal-goal { font-size: 12px; color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+
+.pfc-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; font-weight: 700; color: var(--muted); }
+.pill {
+    font-size: 11px; font-weight: 600; padding: 5px 9px; border-radius: 100px;
+    font-variant-numeric: tabular-nums; border: 1px solid transparent;
+}
+.pill.remain { background: var(--info-soft); color: var(--info); border-color: rgba(47,102,153,.35); }
+.pill.over { background: var(--crit-soft); color: var(--crit); border-color: rgba(164,55,44,.4); }
+.pill.good { background: var(--accent-soft); color: var(--accent); border-color: rgba(60,110,71,.4); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); border-color: rgba(143,107,18,.4); }
+
+/* サーモンの日（水曜）のリマインダー */
+.salmon-banner {
+    background: var(--info-soft); color: var(--info); border: 1px solid rgba(47,102,153,.35);
+    border-radius: 12px; padding: 10px 12px; font-size: 12.5px; font-weight: 600;
+}
+#salmonBanner:empty { display: none; }
+.salmon-quick-hint {
+    font-size: 11px; font-weight: 600; color: var(--info); background: var(--info-soft);
+    border-radius: 8px; padding: 6px 9px; margin-bottom: 6px;
+}
+
+/* 週次クオータの進捗カード */
+.quota-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 2px; border-bottom: 1px solid var(--line);
+}
+.quota-row:last-child { border-bottom: none; }
+
+/* 食事スロット（朝①・朝②・昼・間食・夕）の選択タブ */
+.meal-tabs { display: flex; gap: 6px; }
+.meal-tab {
+    flex: 1; padding: 10px 0; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); font-size: 12.5px; font-weight: 700; color: var(--muted);
+}
+.meal-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* 食事スロットごとのメニュー（量を調整して記録する行） */
+.menu-item { padding: 10px 0 8px; border-bottom: 1px solid var(--line); }
+.menu-item:first-child { padding-top: 2px; }
+.menu-item-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.menu-item .food-name { font-size: 14px; }
+.menu-amount { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.menu-amount-input {
+    width: 58px; text-align: center; border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 4px; font-size: 14px; font-weight: 700; background: var(--bg); color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+.menu-amount-input:focus { outline: none; border-color: var(--accent); }
+.menu-nutrients { margin-top: 4px; }
+.menu-item:last-child { border-bottom: none; }
+.menu-add-btn {
+    width: 100%; margin: 8px 0 12px; padding: 11px; border-radius: 10px;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(60,110,71,.35);
+    font-size: 13px; font-weight: 700;
+}
+.menu-item:has(+ .menu-add-btn) { border-bottom: none; }
+
+/* 折りたたみカード（よく使う/最近使った食品） */
+.fold-card { padding: 0; }
+.fold-summary {
+    padding: 14px; font-size: 11px; font-weight: 700; color: var(--muted);
+    letter-spacing: .04em; text-transform: uppercase; cursor: pointer; list-style: none;
+}
+.fold-summary::-webkit-details-marker { display: none; }
+.fold-summary::after { content: ' ▾'; }
+.fold-card[open] .fold-summary { border-bottom: 1px solid var(--line); }
+.fold-card[open] .fold-summary::after { content: ' ▴'; }
+.fold-card > div { padding: 0 14px 14px; }
+
+.food-add {
+    color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(60,110,71,.35);
+    border-radius: 100px; padding: 5px 11px; font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.log-again {
+    color: var(--accent); background: none; border: none; font-size: 17px; padding: 2px 6px; font-weight: 300;
+}
+
+/* 主菜・主食などの選択グループ */
+.choice-group { margin-top: 14px; }
+.choice-label {
+    font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .03em; margin-bottom: 7px;
+}
+.choice-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice-chip {
+    font-size: 12.5px; font-weight: 600; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 100px; padding: 8px 13px;
+}
+.choice-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.choice-selected .menu-item { border-bottom: none; }
+.choice-selected .empty-hint { padding-top: 8px; }
+
+/* カード見出しの右にリンク風ボタンを置く */
+.panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.link-btn {
+    border: none; background: none; color: var(--accent); font-size: 12px; font-weight: 700;
+    padding: 0 0 10px; flex-shrink: 0;
+}
+.food-edit-btn {
+    border: none; background: none; font-size: 12px; padding: 0 4px; margin-left: 2px; line-height: 1;
+}
+
+/* 日付の移動（記録し忘れた日を埋めるため） */
+.date-nav { display: flex; align-items: center; gap: 8px; }
+.date-center { flex: 1; min-width: 0; }
+.date-arrow {
+    width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); font-size: 13px; flex-shrink: 0;
+}
+.date-arrow:disabled { opacity: .35; }
+/* 過去日を編集していることが分かるように上部の色を変える */
+.screen.past-date .topbar { background: var(--info-soft); }
+#backToTodayBtn { padding: 6px 0 0; }
+
+/* 食事タブの記録済みバッジ */
+.meal-dot {
+    display: block; width: 5px; height: 5px; border-radius: 50%; margin: 3px auto 0;
+    background: transparent; border: 1px solid var(--line);
+}
+.meal-dot.done { background: var(--accent); border-color: var(--accent); }
+.meal-tab.active .meal-dot { border-color: rgba(255,255,255,.6); }
+.meal-tab.active .meal-dot.done { background: #fff; border-color: #fff; }
+
+/* 「前回と同じ」ボタン */
+.repeat-btn {
+    width: 100%; text-align: left; background: var(--accent-soft); border: 1px solid rgba(60,110,71,.3);
+    border-radius: 11px; padding: 10px 12px; margin-bottom: 12px; display: block;
+}
+.repeat-title { display: block; font-size: 12.5px; font-weight: 700; color: var(--accent); }
+.repeat-detail {
+    display: block; font-size: 11px; color: var(--muted); margin-top: 3px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* 記録前の着地点プレビュー */
+.projection {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+    border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px;
+}
+.projection:empty { display: none; }
+.projection-label { font-size: 11px; font-weight: 700; color: var(--muted); }
+.projection-macros { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* クオータの未消化アラート */
+.quota-alert {
+    background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(143,107,18,.35);
+    border-radius: 10px; padding: 9px 11px; font-size: 12px; font-weight: 600; margin-bottom: 10px;
+}
+
+/* 取り消しボタン付きトースト */
+.app-toast {
+    position: fixed; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom));
+    background: rgba(24,28,25,.95); color: #fff; padding: 12px 14px; border-radius: 12px;
+    font-size: 13px; z-index: 40; display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 8px 20px -8px rgba(0,0,0,.5);
+}
+.app-toast span { flex: 1; min-width: 0; }
+.app-toast-btn {
+    background: none; border: 1px solid rgba(255,255,255,.5); color: #fff; border-radius: 100px;
+    padding: 6px 13px; font-size: 12px; font-weight: 700; flex-shrink: 0;
+}
+
+.item-actions { display: flex; gap: 10px; flex-shrink: 0; }
+.item-edit { color: var(--accent); background: none; border: none; font-size: 12px; font-weight: 600; }
+
+/* 献立の編集画面 */
+.plan-variant { display: flex; gap: 6px; margin-bottom: 10px; }
+.variant-btn {
+    flex: 1; padding: 8px 0; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--bg); font-size: 12.5px; font-weight: 700; color: var(--muted);
+}
+.variant-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.plan-row {
+    display: flex; align-items: center; gap: 7px; padding: 9px 0; border-bottom: 1px solid var(--line);
+}
+.plan-row-name { flex: 1; min-width: 0; }
+.plan-missing { color: var(--crit); }
+.plan-amount {
+    width: 62px; text-align: center; border: 1px solid var(--line); border-radius: 8px; padding: 7px 4px;
+    font-size: 13px; background: var(--bg); color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.plan-amount:focus { outline: none; border-color: var(--accent); }
+.plan-add { display: flex; align-items: center; gap: 7px; margin-top: 10px; }
+.plan-add-food {
+    flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--bg); border-radius: 9px;
+    padding: 9px 8px; font-size: 13px; color: var(--ink);
+}
+.plan-add-amount {
+    width: 62px; text-align: center; border: 1px solid var(--line); border-radius: 8px; padding: 8px 4px;
+    font-size: 13px; background: var(--bg); color: var(--ink);
+}
+.plan-add-btn {
+    flex-shrink: 0; background: var(--accent); color: #fff; border: none; border-radius: 9px;
+    padding: 9px 13px; font-size: 13px; font-weight: 700;
+}
+
+/* 今日の記録の食事グループ */
+.meal-group { margin-bottom: 4px; }
+.meal-group-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; font-weight: 700; color: var(--muted);
+    background: var(--bg); border-radius: 8px; padding: 5px 9px; margin: 10px 0 2px;
+    font-variant-numeric: tabular-nums;
+}
+.meal-group:first-child .meal-group-head { margin-top: 0; }
+.log-row-main { flex: 1; cursor: pointer; }
+
+/* 量入力の−/＋ステッパー */
+.step-btn {
+    width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--bg); font-size: 17px; font-weight: 700; color: var(--ink); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+}
+.log-edit-panel { padding-top: 4px; }
+
+/* 増減量スケジュールの曜日ごと目標入力（7曜日×kcal/P/F/C） */
+.weekly-day-row { display: flex; align-items: flex-end; gap: 6px; margin-top: 8px; }
+.weekly-day-label { width: 22px; flex-shrink: 0; font-weight: 700; font-size: 13px; color: var(--muted); padding-bottom: 10px; }
+.weekly-day-row .form-field { margin-top: 0; }
+.weekly-day-row input { padding: 8px 6px; font-size: 12.5px; }
+
+.field-row {
+    display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 10px;
+}
+.field-row input {
+    flex: 1; border: none; background: none; font-size: 14px; color: var(--ink);
+}
+.field-row input:focus { outline: none; }
+.quick-add-textarea {
+    flex: 1; border: none; background: none; font-size: 14px; color: var(--ink);
+    resize: vertical; min-height: 22px; font-family: inherit;
+}
+.quick-add-textarea:focus { outline: none; }
+
+/* 候補一覧は独立したオーバーレイ層にする。通常のflowに置くと、出現/消滅のたびに
+   周りの要素（「追加する」ボタンなど）の位置がズレ、タップの誤爆につながるため */
+.suggestion-list {
+    position: absolute; left: 14px; right: 14px; bottom: 58px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px; box-shadow: 0 8px 20px -8px rgba(0,0,0,.35);
+    z-index: 3;
+}
+.suggestion-list:empty { display: none; border: none; padding: 0; box-shadow: none; }
+
+/* 候補タップ後に出るグラム入力パネル（通常のflow内。オーバーレイにしないのは
+   選択は1回きりの操作で、レイアウトが動いても誤タップに繋がりにくいため） */
+.quick-add-amount-panel:empty { display: none; }
+.quick-add-amount-panel {
+    margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line);
+}
+.suggestion-label { font-size: 11px; font-weight: 700; color: var(--muted); margin-right: 2px; }
+.suggestion-chip {
+    font-size: 12.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft);
+    border: 1px solid rgba(60,110,71,.35); border-radius: 100px; padding: 6px 12px;
+}
+.mic {
+    width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 11px;
+}
+.unit-label { font-size: 13px; color: var(--muted); }
+
+.btn-block {
+    width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 12px;
+    padding: 12px; font-weight: 700; font-size: 14px; margin-top: 10px;
+}
+.btn-block.secondary { background: var(--bg); color: var(--accent); border: 1px solid var(--accent); }
+
+.quick-row-wrap { border-bottom: 1px solid var(--line); }
+.quick-row-wrap:last-child { border-bottom: none; }
+.quick-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 2px;
+}
+.quick-row-main { cursor: pointer; flex: 1; }
+.food-name { font-weight: 600; font-size: 13px; }
+.food-meta { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.quick-btn {
+    flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-soft);
+    border: 1px solid rgba(60,110,71,.35); border-radius: 100px; padding: 7px 11px; white-space: nowrap;
+}
+.quick-edit-panel {
+    display: flex; align-items: center; gap: 8px; padding: 0 2px 10px;
+}
+.quick-edit-panel input {
+    flex: 1; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; font-size: 14px;
+    background: var(--bg); color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.quick-edit-panel input:focus { outline: none; border-color: var(--accent); }
+.quick-edit-confirm {
+    flex-shrink: 0; background: var(--accent); color: #fff; border: none; border-radius: 9px;
+    padding: 8px 14px; font-size: 13px; font-weight: 700;
+}
+
+.paste-textarea {
+    width: 100%; min-height: 80px; border: 1px solid var(--line); border-radius: 10px; padding: 10px;
+    font-size: 13px; resize: vertical; background: var(--bg); color: var(--ink);
+}
+.paste-textarea:focus { outline: none; border-color: var(--accent); }
+
+.paste-box {
+    border: 1.5px dashed var(--line); border-radius: 12px; padding: 12px; font-size: 11.5px;
+    color: var(--muted); line-height: 1.6; background: var(--bg); margin-bottom: 10px;
+}
+.paste-box b { color: var(--ink); }
+
+.text-input {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 13px;
+    background: var(--panel); color: var(--ink);
+}
+.text-input:focus { outline: none; border-color: var(--accent); }
+
+.check-row {
+    display: flex; align-items: flex-start; gap: 9px; font-size: 12.5px; color: var(--muted); line-height: 1.5;
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--panel);
+}
+.check-row input { margin-top: 2px; accent-color: var(--accent); width: 16px; height: 16px; flex-shrink: 0; }
+.check-row b { color: var(--ink); }
+
+.radio-row {
+    display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--ink); padding: 8px 2px;
+}
+.radio-row input { accent-color: var(--accent); width: 16px; height: 16px; flex-shrink: 0; }
+
+.day-toggle-row { display: flex; gap: 6px; }
+.day-toggle {
+    flex: 1; display: flex; align-items: center; justify-content: center; height: 38px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 13px;
+    font-weight: 700; color: var(--muted); position: relative; cursor: pointer;
+}
+.day-toggle input {
+    position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer;
+}
+.day-toggle:has(input:checked), .day-toggle.checked { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+.log-row {
+    display: flex; justify-content: space-between; align-items: center; padding: 8px 2px;
+    border-bottom: 1px solid var(--line); font-size: 13px;
+}
+.log-row:last-child { border-bottom: none; }
+.log-amt { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); font-size: 13px; }
+.log-del { color: var(--muted); background: none; border: none; font-size: 16px; padding: 2px 6px; }
+
+.empty-hint { font-size: 12.5px; color: var(--muted); padding: 6px 2px; }
+
+.fab-label {
+    position: fixed; right: 18px; bottom: 122px; font-size: 10px; color: var(--muted);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 7px;
+    z-index: 6;
+}
+.fab {
+    position: fixed; right: 18px; bottom: 92px; width: 64px; height: 64px; border-radius: 50%;
+    background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center;
+    font-size: 32px; font-weight: 300; box-shadow: 0 8px 18px -6px rgba(0,0,0,.4); z-index: 6; border: none;
+}
+
+.chart-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.chart-title { font-size: 11px; color: var(--muted); font-weight: 700; margin-bottom: 10px; text-transform: uppercase; letter-spacing: .03em; }
+
+.macro-bars { display: flex; flex-direction: column; gap: 10px; }
+.macro-bar-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.macro-label { width: 20px; font-weight: 700; color: var(--muted); flex-shrink: 0; }
+.bar-track { flex: 1; height: 8px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 5px; background: var(--accent); }
+.bar-fill.over { background: var(--crit); }
+.macro-val { width: 90px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); flex-shrink: 0; }
+
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.stat-tile .lbl { font-size: 10.5px; color: var(--muted); margin-bottom: 4px; }
+.stat-tile .val { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+.menu-btn {
+    width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px; font-size: 14px; font-weight: 600; color: var(--ink);
+}
+
+.form-field { display: flex; flex-direction: column; gap: 4px; flex: 1; margin-top: 8px; }
+.form-field:first-child { margin-top: 0; }
+.form-field.small { flex: 0 0 90px; }
+.form-field label { font-size: 10.5px; color: var(--muted); font-weight: 700; }
+.form-field input, .form-field select {
+    border: 1px solid var(--line); background: var(--bg); border-radius: 9px; padding: 9px 10px;
+    font-size: 13px; color: var(--ink);
+}
+.form-field input:focus, .form-field select:focus { outline: none; border-color: var(--accent); }
+.form-row { display: flex; gap: 8px; margin-top: 8px; }
+.form-row:first-child { margin-top: 0; }
+
+.food-item-tap { cursor: pointer; }
+.food-item, .period-item {
+    border: 1px solid var(--line); border-radius: 12px; padding: 11px; display: flex; flex-direction: column;
+    gap: 6px; margin-bottom: 8px;
+}
+.food-item:last-child, .period-item:last-child { margin-bottom: 0; }
+.period-item.active { border-color: var(--accent); background: var(--accent-soft); }
+.period-tag {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 100px; background: var(--accent);
+    color: #fff; align-self: flex-start;
+}
+.item-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.item-del { color: var(--crit); background: none; border: none; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+.star-btn {
+    background: none; border: none; font-size: 20px; line-height: 1; color: var(--line); flex-shrink: 0;
+    padding: 2px 6px 2px 0;
+}
+.star-btn.active { color: #d9a441; }
+
+.tabbar {
+    position: fixed; bottom: 0; left: 0; width: 100%; display: flex;
+    background: var(--panel); border-top: 1px solid var(--line);
+    padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
+    z-index: 10;
+}
+.tab-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    border: none; background: none; color: var(--muted); font-size: 10.5px; font-weight: 600; padding: 4px;
+}
+.tab-item span { font-size: 19px; }
+.tab-item.active { color: var(--accent); }
+
+/* ---------- 最終バックアップの表示 ---------- */
+.backup-status {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    padding: 6px 0;
+}
+
+.backup-status.stale {
+    color: var(--crit);
+    background: var(--crit-soft);
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.cloud-card { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.cloud-status {
+    font-size: 12px;
+    line-height: 1.45;
+    text-align: center;
+    border-radius: 9px;
+    padding: 9px 10px;
+    margin-bottom: 10px;
+    color: var(--muted);
+    background: var(--bg);
+}
+.cloud-status[data-state="success"] { color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.cloud-status[data-state="warning"] { color: #8a5a00; background: #fff3cf; font-weight: 700; }
+.cloud-status[data-state="error"] { color: var(--crit); background: var(--crit-soft); font-weight: 700; }
+.cloud-status[data-state="pending"] { color: var(--muted); }
+.recovery-code {
+    margin-top: 12px;
+    padding: 12px 10px;
+    border: 1px dashed var(--accent);
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+.recovery-saved { margin-top: 7px; }
+.recovery-box #recoveryCloudBtn { margin-bottom: 8px; }
+
+/* ---------- データが空で起動したときの復元導線 ---------- */
+.recovery-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(20, 22, 20, .55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.recovery-overlay[hidden] { display: none; }
+
+.recovery-box {
+    background: var(--panel);
+    border-radius: 14px;
+    padding: 20px 18px;
+    width: 100%;
+    max-width: 380px;
+    box-shadow: 0 12px 32px -8px rgba(0, 0, 0, .45);
+}
+
+.recovery-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--crit);
+    margin-bottom: 10px;
+}
+
+.recovery-text {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink);
+    margin-bottom: 16px;
+}
