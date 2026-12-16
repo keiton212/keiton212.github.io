@@ -106,7 +106,8 @@ class MenuEditor {
         const nameInput = cardEl.querySelector('.exercise-name-input');
 
         nameInput.addEventListener('change', (e) => {
-            storage.updateExercise(dayIndex, exerciseId, { name: e.target.value.trim() });
+            // 記録のある種目名は空にできないので、そのときは元の名前に描き直す
+            if (!renameExerciseFromInput(dayIndex, exerciseId, null, e.target.value.trim())) this.renderExercises();
         });
 
         cardEl.querySelector('.btn-menu-add-alternative')?.addEventListener('click', () => {

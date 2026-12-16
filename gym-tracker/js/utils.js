@@ -11,6 +11,32 @@ function getVariantWeight(exercise, name) {
     return exercise.weight;
 }
 
+// 種目名の入力欄が変更されたときの共通処理（トレーニング画面・メニュー編集）。
+// altIndex は代替種目の番号、メイン種目なら null。戻り値は storage.renameExercise と同じ。
+function renameExerciseFromInput(dayIndex, exerciseId, altIndex, newName) {
+    const result = storage.renameExercise(dayIndex, exerciseId, altIndex, newName, confirmCarryRecords);
+    if (result?.carried) void globalThis.VoiceWorkout?.renameExercise?.(result.sourceNames, newName, result.days);
+    return result;
+}
+
+function confirmCarryRecords({ oldName, newName, shared, otherDays, hasTarget, conflicts }) {
+    const lines = [
+        `「${oldName}」の記録（最高記録・前回の記録・過去データ）を「${newName}」に引き継ぎますか？`,
+        '',
+        'OK：名前の変更（記録を引き継ぐ）',
+        `キャンセル：別の種目に入れ替え（過去の記録は「${oldName}」に残す）`
+    ];
+    if (otherDays.length) {
+        const days = otherDays.map(d => DAY_LABELS[d]).join('・');
+        lines.push('', shared
+            ? `※全曜日共通の種目なので、OKなら${days}曜のメニューの名前も変わります`
+            : `※${days}曜の「${oldName}」はそのままです`);
+    }
+    if (hasTarget) lines.push('', `※「${newName}」にはすでに記録があります。OKすると1つにまとまり、元には戻せません`);
+    if (conflicts) lines.push(`※同じ日に両方の記録がある${conflicts}件は、「${oldName}」のまま残します`);
+    return confirm(lines.join('\n'));
+}
+
 function escapeAttr(value) {
     return String(value ?? '')
         .replace(/&/g, '&amp;')

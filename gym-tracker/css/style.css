@@ -474,6 +474,49 @@ button, input {
     min-width: 90px;
 }
 
+/* レスト中の残り時間：固定タイマーの下にぶら下げる（本文の位置は動かさず、下のタップも邪魔しない） */
+.rest-bar {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    pointer-events: none;
+}
+
+.rest-chip {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    padding: 3px 14px;
+    border-radius: 999px;
+    background: rgba(31, 41, 55, 0.94);
+    color: white;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.rest-chip.done {
+    background: #dc2626;
+}
+
+.rest-chip-time {
+    font-size: 20px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+}
+
+.rest-chip-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    opacity: 0.85;
+}
+
 .recording-section {
     margin-bottom: 30px;
 }
@@ -499,6 +542,8 @@ button, input {
 .exercise-variant { display: block; padding: 8px 0; border-radius: 8px; }
 .exercise-variant.active { background: #eef2ff; outline: 2px solid #818cf8; }
 .exercise-variant-or { display: flex; align-items: center; gap: 6px; margin: 12px 0 4px; }
+.btn-delete-variant { background: none; border: none; font-size: 18px; cursor: pointer; padding: 8px; min-width: 44px; min-height: 44px; flex-shrink: 0; }
+.exercise-variant-main-row { justify-content: space-between; }
 .exercise-variant-or-label { color: #6b7280; font-size: 12px; font-weight: 700; flex-shrink: 0; }
 .exercise-variant-or .exercise-name-input { font-size: 14px; border: 1px solid #e5e7eb; }
 
@@ -751,6 +796,10 @@ button, input {
     white-space: nowrap;
 }
 
+.set-best-alt {
+    align-self: flex-end;
+}
+
 .btn-reps-step {
     background: white;
     border: 1px solid #d1d5db;
@@ -823,6 +872,57 @@ button, input {
 
 .reps-diff.diff-even {
     color: #9ca3af;
+}
+
+/* 最高記録更新時の紙吹雪（約1.5秒で消える） */
+.confetti-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.confetti-piece {
+    position: absolute;
+    top: 38%;
+    left: 50%;
+    width: var(--size, 8px);
+    height: var(--size, 8px);
+    border-radius: 50%;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+    animation: confetti-burst 1.35s ease-out forwards;
+    animation-delay: var(--delay, 0s);
+}
+
+.confetti-piece--rect {
+    border-radius: 2px;
+    width: calc(var(--size, 8px) * 0.55);
+    height: var(--size, 8px);
+}
+
+@keyframes confetti-burst {
+    0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.5) rotate(0deg);
+    }
+    15% {
+        opacity: 1;
+        transform: translate(calc(-50% + var(--dx) * 0.35), calc(-50% + var(--dy) * 0.25))
+            scale(1) rotate(calc(var(--rot) * 0.3));
+    }
+    100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 18vh))
+            scale(0.85) rotate(var(--rot));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .confetti-layer {
+        display: none;
+    }
 }
 
 /* 灰色の数字＝前回の記録（値としては未入力） */
@@ -1432,6 +1532,12 @@ button, input {
 .history-table .cell-best {
     background: #fef3c7;
     border-right: 2px solid #fcd34d;
+}
+
+.history-table .cell-best-alt {
+    margin-top: 3px;
+    padding-top: 3px;
+    border-top: 1px dashed #fcd34d;
 }
 
 .history-table thead .cell-best {
@@ -2215,4 +2321,83 @@ body[data-voice-mode="recording"] .voice-panel {
 
 .memo-export-actions button[hidden] {
     display: none;
+}
+
+/* 種目ごとのメモ（カード内の小さい📝ボタンと入力シート） */
+.btn-exercise-note {
+    position: relative;
+    flex-shrink: 0;
+    min-width: 34px;
+    min-height: 40px;
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: 16px;
+    cursor: pointer;
+    filter: grayscale(1);
+    opacity: 0.4;
+}
+
+.btn-exercise-note.has-note {
+    filter: none;
+    opacity: 1;
+}
+
+.btn-exercise-note.has-note::after {
+    content: '';
+    position: absolute;
+    top: 7px;
+    right: 3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #f59e0b;
+}
+
+/* レスト行の左の空きに置く（行の高さも種目名の幅も変えない） */
+.rest-timer-row .btn-exercise-note {
+    min-width: 40px;
+    margin: -8px 0;
+}
+
+.exercise-variant-or .exercise-name-input {
+    min-width: 0;
+}
+
+.exercise-variant-main-row .btn-exercise-note {
+    margin-left: auto;
+}
+
+.focus-card {
+    position: relative;
+}
+
+.focus-card .btn-exercise-note {
+    position: absolute;
+    z-index: 1;
+    top: 6px;
+    right: 6px;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 20px;
+}
+
+/* 上に出すことで、iPhoneのキーボードに隠れないようにする */
+.exercise-note-overlay {
+    align-items: flex-start;
+}
+
+.memo-sheet.exercise-note-sheet {
+    border-radius: 0 0 18px 18px;
+    padding: calc(16px + env(safe-area-inset-top)) 16px 16px;
+}
+
+.exercise-note-sheet h2 {
+    word-break: break-word;
+}
+
+.exercise-note-hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #6b7280;
 }

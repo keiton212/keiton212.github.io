@@ -102,7 +102,7 @@ class History {
         const rows = Array.from({ length: setCount }, (_, i) => {
             const bestPair = best[i];
             const bestCell = bestPair
-                ? `<td class="cell-best">${this.formatPairCell(bestPair)}</td>`
+                ? `<td class="cell-best">${this.formatPairCell(bestPair)}${bestPair.alt ? `<div class="cell-best-alt">${this.formatPairCell(bestPair.alt)}</div>` : ''}</td>`
                 : '<td class="cell-best cell-empty">-</td>';
             const cells = sessions.map((s, si) => {
                 const pair = s.pairs[i];
@@ -111,7 +111,8 @@ class History {
                 const classes = [];
                 if (older && isBetterSet(pair, older)) classes.push('cell-up');
                 else if (older && isBetterSet(older, pair)) classes.push('cell-down');
-                if (bestPair && pair.reps === bestPair.reps && (pair.weight ?? null) === (bestPair.weight ?? null)) classes.push('cell-is-best');
+                const isBest = [bestPair, bestPair?.alt].some(b => b && pair.reps === b.reps && (pair.weight ?? null) === (b.weight ?? null));
+                if (isBest) classes.push('cell-is-best');
                 return `<td class="${classes.join(' ')}">${this.formatPairCell(pair)}</td>`;
             }).join('');
             return `<tr><th class="col-set">${i + 1}</th>${bestCell}${cells}</tr>`;
@@ -179,7 +180,7 @@ class History {
                 return;
             }
             if (!confirm(`${name}の最高記録を、直近（${this.formatDate(last.date)}）の記録に置き換えますか？`)) return;
-            storage.setPersonalBestBase(name, recordSetPairs(last.data), last.date, this.selectedDay);
+            storage.setPersonalBestBase(name, recordSetPairs(last.data), last.date, this.selectedDay, true);
             this.editingName = null;
             this.renderExerciseTables();
         });
@@ -190,7 +191,7 @@ class History {
                 reps: row.querySelector('.best-reps').value
             }));
             // 今ある記録はこの値で上書きし、これより後の記録から比較・更新する
-            storage.setPersonalBestBase(name, sets, latestDate, this.selectedDay);
+            storage.setPersonalBestBase(name, sets, latestDate, this.selectedDay, true);
             this.editingName = null;
             this.renderExerciseTables();
         });

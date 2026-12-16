@@ -41,8 +41,11 @@ function getExerciseReference(dayIndex, exercise) {
 
 function formatSetBestLabel(best) {
     if (!best || best.reps == null) return '';
-    const text = best.weight != null ? `${best.weight}kg ${best.reps}回` : `${best.reps}回`;
-    return `<span class="set-best-display" title="このセットの最高記録（重量優先）">最高 ${text}</span>`;
+    const text = pair => pair.weight != null ? `${pair.weight}kg ${pair.reps}回` : `${pair.reps}回`;
+    const alt = best.alt
+        ? `<span class="set-best-display set-best-alt" title="軽い重量で回数が多い方の最高記録">${text(best.alt)}</span>`
+        : '';
+    return `<span class="set-best-display" title="このセットの最高記録（重量優先）">最高 ${text(best)}</span>${alt}`;
 }
 
 function buildLastRecordRowHTML(ref) {
@@ -133,15 +136,55 @@ function weightInputForRow(row) {
         || null;
 }
 
+const CONFETTI_COLORS = ['#f43f5e', '#f59e0b', '#10b981', '#3b82f6', '#a855f7', '#ec4899', '#eab308'];
+let lastConfettiAt = 0;
+
+// 最高記録更新時に画面全体へ一瞬紙吹雪を出す（連打・複数行同時更新はまとめて1回）
+function celebratePersonalBest() {
+    const now = Date.now();
+    if (now - lastConfettiAt < 900) return;
+    lastConfettiAt = now;
+
+    const layer = document.createElement('div');
+    layer.className = 'confetti-layer';
+    layer.setAttribute('aria-hidden', 'true');
+
+    const count = 48;
+    for (let i = 0; i < count; i++) {
+        const piece = document.createElement('span');
+        piece.className = 'confetti-piece';
+        const angle = (i / count) * 360 + (Math.random() * 24 - 12);
+        const dist = 42 + Math.random() * 58;
+        const x = Math.cos((angle * Math.PI) / 180) * dist;
+        const y = Math.sin((angle * Math.PI) / 180) * dist + (30 + Math.random() * 50);
+        piece.style.setProperty('--dx', `${x}vw`);
+        piece.style.setProperty('--dy', `${y}vh`);
+        piece.style.setProperty('--rot', `${Math.random() * 720 - 360}deg`);
+        piece.style.setProperty('--delay', `${Math.random() * 0.12}s`);
+        piece.style.setProperty('--size', `${6 + Math.random() * 6}px`);
+        piece.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+        if (Math.random() < 0.35) piece.classList.add('confetti-piece--rect');
+        layer.appendChild(piece);
+    }
+
+    document.body.appendChild(layer);
+    setTimeout(() => layer.remove(), 1600);
+}
+
 // 最高記録との比較表示（重量優先）。重量が最高より重ければ新記録、同じ重量なら回数の差を出す。
-function updateRowDiff(row) {
+// celebrate: true のとき、非最高→最高へ変わった瞬間だけ紙吹雪を出す（再描画では出さない）。
+function updateRowDiff(row, { celebrate = false } = {}) {
     const diffSpan = row.querySelector('.reps-diff');
     if (!diffSpan) return;
     const reps = parseInt(row.querySelector('.reps-input')?.value, 10);
     const bestReps = row.dataset.bestReps !== '' ? parseInt(row.dataset.bestReps, 10) : NaN;
     diffSpan.textContent = '';
     diffSpan.className = 'reps-diff';
-    if (Number.isNaN(reps) || reps <= 0 || Number.isNaN(bestReps)) return;
+    let isBest = false;
+    if (Number.isNaN(reps) || reps <= 0 || Number.isNaN(bestReps)) {
+        row.dataset.showingBest = '0';
+        return;
+    }
 
     const weightRaw = parseFloat(weightInputForRow(row)?.value);
     const weight = Number.isNaN(weightRaw) ? 0 : weightRaw;
@@ -149,13 +192,15 @@ function updateRowDiff(row) {
     const bestWeight = Number.isNaN(bestWeightRaw) ? 0 : bestWeightRaw;
 
     if (weight > bestWeight) {
-        diffSpan.textContent = '🏆 新記録';
+        diffSpan.textContent = '新記録';
         diffSpan.classList.add('diff-up');
+        isBest = true;
     } else if (weight === bestWeight) {
         const diff = reps - bestReps;
         if (diff > 0) {
-            diffSpan.textContent = `🏆 +${diff}`;
+            diffSpan.textContent = `+${diff}`;
             diffSpan.classList.add('diff-up');
+            isBest = true;
         } else if (diff < 0) {
             diffSpan.textContent = `↓ ${diff}`;
             diffSpan.classList.add('diff-down');
@@ -163,6 +208,17 @@ function updateRowDiff(row) {
             diffSpan.textContent = '＝';
             diffSpan.classList.add('diff-even');
         }
+    }
+
+    row.dataset.showingBest = isBest ? '1' : '0';
+    // 比較できる過去の最高記録（重量つき）があるときだけ祝う。重量が未記録の最高記録に対して
+    // 重量を入れただけで「新記録」扱いになり、紙吹雪が出てしまうのを防ぐ。
+    const hasComparableBest = !Number.isNaN(bestWeightRaw) || weight === 0;
+    if (!isBest) {
+        row.dataset.celebrated = '0';
+    } else if (celebrate && hasComparableBest && row.dataset.celebrated !== '1') {
+        row.dataset.celebrated = '1';
+        celebratePersonalBest();
     }
 }
 
@@ -248,6 +304,7 @@ function buildExerciseCardHTML(dayIndex, exercise) {
             </div>
             ${choiceControl}
             <div class="rest-timer-row">
+                ${variantNames.length > 1 ? '' : ExerciseNotes.buttonHTML(dayIndex, exercise.id, 0)}
                 <button class="btn-secondary rest-toggle-btn">レスト開始</button>
                 <span class="rest-countdown" role="button" tabindex="0">${formatTime((exercise.restMinutes ?? 2) * 60)}</span>
             </div>
@@ -259,7 +316,13 @@ function buildExerciseCardHTML(dayIndex, exercise) {
                     ${index > 0 ? `<div class="exercise-variant-or">
                         <span class="exercise-variant-or-label">OR</span>
                         <input type="text" class="exercise-name-input exercise-alt-name-input" data-alt-index="${index - 1}" value="${escapeAttr(name)}" placeholder="種目名">
-                    </div>` : ''}
+                        ${ExerciseNotes.buttonHTML(dayIndex, exercise.id, index)}
+                        <button type="button" class="btn-delete-variant" aria-label="この種目を削除" title="この種目を削除">🗑</button>
+                    </div>` : (variantNames.length > 1 ? `<div class="exercise-variant-or exercise-variant-main-row">
+                        <span class="exercise-variant-or-label">${escapeAttr(name) || '（種目名未入力）'}</span>
+                        ${ExerciseNotes.buttonHTML(dayIndex, exercise.id, 0)}
+                        <button type="button" class="btn-delete-variant" aria-label="この種目を削除" title="この種目を削除">🗑</button>
+                    </div>` : '')}
                     <div class="exercise-body">${buildExerciseBodyHTML(dayIndex, { ...exercise, name, weight: getVariantWeight(exercise, name) })}</div>
                 </div>`).join('')}
             </div>
@@ -787,7 +850,7 @@ class GymApp {
         const nameInput = cardEl.querySelector('.exercise-name-input');
 
         nameInput.addEventListener('change', (e) => {
-            storage.updateExercise(dayIndex, exerciseId, { name: e.target.value.trim() });
+            renameExerciseFromInput(dayIndex, exerciseId, null, e.target.value.trim());
             this.renderExerciseList(dayIndex);
         });
 
@@ -800,10 +863,18 @@ class GymApp {
         cardEl.querySelectorAll('.exercise-alt-name-input').forEach(input => {
             input.addEventListener('change', (e) => {
                 const altIndex = parseInt(input.dataset.altIndex, 10);
-                const newName = e.target.value.trim();
-                if (!newName) { this.renderExerciseList(dayIndex); return; }
-                storage.renameAlternative(dayIndex, exerciseId, altIndex, newName);
+                renameExerciseFromInput(dayIndex, exerciseId, altIndex, e.target.value.trim());
                 this.renderExerciseList(dayIndex);
+            });
+        });
+
+        cardEl.querySelectorAll('.btn-delete-variant').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const variantName = btn.closest('.exercise-variant')?.dataset.variantName || '';
+                if (!confirm('この種目を削除しますか？')) return;
+                storage.removeExerciseVariant(dayIndex, exerciseId, variantName);
+                this.renderExerciseList(dayIndex);
+                this.saveDraftFromScreen();
             });
         });
 
@@ -870,6 +941,7 @@ class GymApp {
 
             storage.deleteExercise(dayIndex, exerciseId);
             this.renderExerciseList(dayIndex);
+            this.saveDraftFromScreen();
         });
 
         this.attachBodyListeners(dayIndex, cardEl, nameInput);
@@ -886,12 +958,14 @@ class GymApp {
 
         const weightInput = bodyEl.querySelector('.weight-input');
         if (weightInput) {
-            const onSharedWeightChanged = () => {
-                bodyEl.querySelectorAll('.set-input-row').forEach(updateRowDiff);
+            // 入力途中（1文字ごと）は表示だけ更新し、紙吹雪は入力確定時（change）か±ボタンのときだけ
+            const onSharedWeightChanged = (celebrate = false) => {
+                bodyEl.querySelectorAll('.set-input-row').forEach(row => updateRowDiff(row, { celebrate }));
                 this.saveDraftFromScreen();
             };
-            weightInput.addEventListener('input', onSharedWeightChanged);
+            weightInput.addEventListener('input', () => onSharedWeightChanged(false));
             weightInput.addEventListener('change', (e) => {
+                onSharedWeightChanged(true);
                 if (e.target.value !== '') storage.updateExerciseVariantWeight(dayIndex, exerciseId, variantName, e.target.value);
             });
 
@@ -903,7 +977,7 @@ class GymApp {
                     const next = Math.max(0, Math.round((current + delta) * 100) / 100);
                     weightInput.value = next;
                     storage.updateExerciseVariantWeight(dayIndex, exerciseId, variantName, String(next));
-                    onSharedWeightChanged();
+                    onSharedWeightChanged(true);
                 });
             });
         }
@@ -911,7 +985,7 @@ class GymApp {
         bodyEl.querySelector('.btn-fill-last')?.addEventListener('click', () => {
             bodyEl.querySelectorAll('.set-input-row').forEach(row => {
                 fillRowFromLast(row, { onlyEmpty: true });
-                updateRowDiff(row);
+                updateRowDiff(row, { celebrate: false });
             });
             this.saveDraftFromScreen();
         });
@@ -1039,11 +1113,12 @@ class GymApp {
                     if (fallback !== null) {
                         weightInput.value = fallback;
                         if (weightInput.classList.contains('weight-input')) {
-                            row.closest('.exercise-body')?.querySelectorAll('.set-input-row').forEach(updateRowDiff);
+                            row.closest('.exercise-body')?.querySelectorAll('.set-input-row')
+                                .forEach(r => updateRowDiff(r, { celebrate: false }));
                         }
                     }
                 }
-                updateRowDiff(row);
+                updateRowDiff(row, { celebrate: false });
                 // 指で回数を入れた瞬間に、その種目のレストタイマーを自動開始する（最後のセットは除く）
                 if (e.target.value !== '' && (e.isTrusted || e.detail?.userAction)) {
                     this.autoStartRestTimer(row);
@@ -1052,7 +1127,16 @@ class GymApp {
         });
 
         container.querySelectorAll('.set-weight-input').forEach(input => {
-            input.addEventListener('input', (e) => updateRowDiff(e.target.closest('.set-input-row')));
+            input.addEventListener('input', (e) => {
+                updateRowDiff(e.target.closest('.set-input-row'), { celebrate: false });
+            });
+        });
+
+        // 紙吹雪は入力が確定したとき（キーボードを閉じた・次の欄へ移った）だけ判定する
+        container.querySelectorAll('.reps-input, .set-weight-input').forEach(input => {
+            input.addEventListener('change', (e) => {
+                updateRowDiff(e.target.closest('.set-input-row'), { celebrate: true });
+            });
         });
 
         container.querySelectorAll('input').forEach(input => {
@@ -1109,6 +1193,8 @@ class GymApp {
     }
 
     updateRestTimerUI(exerciseId, rt) {
+        this.updateRestBar(exerciseId, rt);
+
         const card = document.querySelector(`.exercise-record[data-exercise-id="${exerciseId}"]`);
         if (!card) return;
 
@@ -1128,9 +1214,46 @@ class GymApp {
         });
     }
 
+    // 動いているレストの残り時間を、画面上部に固定されたタイマーのすぐ下に小さく出す
+    // （種目カードがスクロールで隠れても見えるように）
+    updateRestBar(exerciseId, rt) {
+        const bar = document.getElementById('restBar');
+        if (!bar) return;
+
+        let chip = bar.querySelector(`[data-exercise-id="${exerciseId}"]`);
+        const finished = !rt.isRunning && rt.remaining === 0;
+        // 一時停止・リセットしたら消す。表示中のまま0になったものだけ「終了」を少し残す
+        if (!rt.isRunning && !(finished && chip)) {
+            chip?.remove();
+            return;
+        }
+
+        if (!chip) {
+            chip = document.createElement('div');
+            chip.className = 'rest-chip';
+            chip.dataset.exerciseId = exerciseId;
+            chip.innerHTML = '<span class="rest-chip-time"></span><span class="rest-chip-name"></span>';
+            bar.appendChild(chip);
+        }
+
+        const card = document.querySelector(`.exercise-record[data-exercise-id="${exerciseId}"]`);
+        const name = card?.querySelector('.exercise-choice-btn.active')?.dataset.choice
+            || card?.querySelector('.exercise-name-input')?.value.trim();
+        chip.querySelector('.rest-chip-time').textContent = finished ? 'レスト終了' : formatTime(rt.remaining);
+        chip.querySelector('.rest-chip-name').textContent = name || 'レスト';
+
+        if (finished && !chip.classList.contains('done')) {
+            setTimeout(() => {
+                if (chip.classList.contains('done')) chip.remove();
+            }, 5000);
+        }
+        chip.classList.toggle('done', finished);
+    }
+
     clearRestTimers() {
         Object.values(this.restTimers).forEach(rt => rt.stop());
         this.restTimers = {};
+        document.getElementById('restBar')?.replaceChildren();
     }
 
     // 画面上の入力内容から記録データを組み立てる（自動保存・終了保存の両方で共有）
@@ -1250,7 +1373,7 @@ class GymApp {
 
 // PWAの登録
 if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(err => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); return reg; }).catch(err => {
         console.log('Service Worker registration failed:', err);
     });
 }

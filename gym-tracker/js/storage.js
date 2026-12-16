@@ -9,7 +9,13 @@ const STORAGE_KEYS = {
     ,DRAFT_DATES: 'gym_training_draft_dates'
     ,PERSONAL_BESTS: 'gym_personal_bests'
     ,NOTES: 'gym_notes'
+    ,EXERCISE_NOTES: 'gym_exercise_notes'
+    ,SHARED_NAMES: 'gym_shared_exercise_names'
 };
+
+function newExerciseNoteKey(exerciseId) {
+    return `${exerciseId}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
 
 // 端末のローカル日付で YYYY-MM-DD を作る（UTCの toISOString だと日本時間の早朝に日付がずれる）
 function toLocalDateStr(date = new Date()) {
@@ -53,9 +59,20 @@ const EXERCISE_NAME_ALIASES = {
 // それ以外は、同じ名前でも曜日が違えば別種目として扱う（例：火曜は重いベンチ、水曜は軽いベンチ）。
 const SHARED_ACROSS_DAYS_NAMES = ['サイドレイズ', 'マシンサイドレイズ', 'ダンベルサイドレイズ', 'マシンサイド'];
 
+function getRenamedSharedNames() {
+    try {
+        const names = JSON.parse(localStorage.getItem(STORAGE_KEYS.SHARED_NAMES) || '[]');
+        return Array.isArray(names) ? names : [];
+    } catch (e) {
+        return [];
+    }
+}
+
 function isSharedAcrossDays(exerciseName) {
     if (!exerciseName) return false;
     if (SHARED_ACROSS_DAYS_NAMES.includes(exerciseName)) return true;
+    // 全曜日共通の種目を改名した場合は、新しい名前が下の規則に当てはまらなくても共通のままにする
+    if (getRenamedSharedNames().includes(exerciseName)) return true;
     // 上腕二頭筋・三頭筋の種目（脚のレッグカール／レッグエクステンションは除く）
     if (/レッグ/.test(exerciseName)) return false;
     return /カール|エクステンション|プレスダウン|プッシュダウン|キックバック|トライセプス|フレンチプレス|スカルクラッシャー/.test(exerciseName);
@@ -125,6 +142,9 @@ function isBetterSet(candidate, current) {
     if (cw !== bw) return cw > bw;
     return candidate.reps > current.reps;
 }
+
+// 最高記録より軽い重量でも、回数がこの数以上多い記録は「もう1つの最高記録」として併記する
+const ALT_BEST_REPS_GAP = 4;
 
 function formatSetPair(pair) {
     if (!pair || pair.reps == null) return '';
@@ -301,17 +321,194 @@ class Storage {
         }
     }
 
-    renameAlternative(dayIndex, exerciseId, altIndex, newName) {
+    // 種目名の変更。記録は種目名で引くので、記録側の名前も一緒に付け替える。
+    // altIndex が null ならメイン種目、数値ならその番号の代替種目。
+    // askCarry(info) が false なら「別の種目への入れ替え」とみなし、この枠の名前だけを変えて記録は動かさない。
+    // 曜日ごとに分ける種目はこの曜日の記録だけ、全曜日共通の種目は全曜日の記録とメニューを付け替える。
+    // 戻り値: 変更しなければ null、変更したら { carried, sourceNames, days }
+    renameExercise(dayIndex, exerciseId, altIndex, newName, askCarry) {
         const menu = this.getMenu();
         const exercise = menu[dayIndex]?.exercises?.find(e => e.id === exerciseId);
-        if (!exercise || !newName || !Array.isArray(exercise.alternatives) || exercise.alternatives[altIndex] === undefined) return;
-        const oldName = exercise.alternatives[altIndex];
-        exercise.alternatives[altIndex] = newName;
-        if (exercise.altWeights && Object.prototype.hasOwnProperty.call(exercise.altWeights, oldName)) {
-            exercise.altWeights[newName] = exercise.altWeights[oldName];
-            delete exercise.altWeights[oldName];
+        if (!exercise) return null;
+        const isAlt = altIndex !== null;
+        const oldName = isAlt ? exercise.alternatives?.[altIndex] : exercise.name;
+        if (oldName === undefined || oldName === newName || (isAlt && !newName)) return null;
+
+        const renameSlot = (target, index) => {
+            if (index === null) {
+                target.name = newName;
+                return;
+            }
+            target.alternatives[index] = newName;
+            if (target.altWeights && Object.hasOwn(target.altWeights, oldName)) {
+                target.altWeights[newName] = target.altWeights[oldName];
+                delete target.altWeights[oldName];
+            }
+        };
+        const renameThisSlotOnly = () => {
+            renameSlot(exercise, altIndex);
+            this.setMenu(menu);
+            return { carried: false, sourceNames: [], days: [] };
+        };
+
+        const allDays = [0, 1, 2, 3, 4, 5, 6];
+        const day = Number(dayIndex);
+        const namesOnDay = d => (menu[d]?.exercises || []).flatMap(e => [e.name, ...(e.alternatives || [])]);
+        // 同じ曜日の別の枠が旧名を使い続けるなら、記録はそちらのもの
+        if (!oldName || namesOnDay(day).filter(n => n === oldName).length > 1) return renameThisSlotOnly();
+
+        const oldShared = isSharedAcrossDays(oldName);
+        const newAlreadyShared = isSharedAcrossDays(newName);
+        const newShared = oldShared || newAlreadyShared;
+        const days = oldShared ? allDays : [day];
+        const usedNames = new Set(days.flatMap(namesOnDay));
+        const sourceNames = [oldName, ...exerciseLookupNames(oldName).slice(1).filter(n => !usedNames.has(n))]
+            .filter(n => n !== newName);
+        const targetNames = exerciseLookupNames(newName).filter(n => !sourceNames.includes(n));
+
+        const records = this.getRecords();
+        const bests = this.getPersonalBests();
+        const hasRecords = (names, onDays) => Object.values(records).some(dayEntries =>
+            onDays.some(d => names.some(n => countFilledSets(dayEntries[d]?.[n]) > 0)));
+        const sourceKeys = oldShared ? [oldName] : [`${oldName}@${day}`];
+        const hasSource = hasRecords(sourceNames, days) || sourceKeys.some(k => bests[k]);
+
+        if (!newName) return hasSource ? null : renameThisSlotOnly();
+        if (!hasSource) {
+            this.renameDraftEntries(sourceNames, newName, days);
+            return renameThisSlotOnly();
+        }
+
+        let targetKeys = [`${newName}@${day}`];
+        if (newShared) targetKeys = [newName, ...(newAlreadyShared ? [] : allDays.map(d => `${newName}@${d}`))];
+        const hasTarget = hasRecords(targetNames, newShared ? allDays : days) || targetKeys.some(k => bests[k]);
+        const conflicts = Object.values(records).reduce((sum, dayEntries) => sum + days.filter(d =>
+            dayEntries[d]?.[newName] && sourceNames.some(n => dayEntries[d][n])).length, 0);
+        const otherDays = allDays.filter(d => d !== day && namesOnDay(d).includes(oldName));
+
+        if (!askCarry({ oldName, newName, shared: oldShared, otherDays, hasTarget, conflicts })) return renameThisSlotOnly();
+
+        // 書き換える前の状態を端末内バックアップに残す
+        if (typeof Backup !== 'undefined' && Backup.createLocalSnapshot) void Backup.createLocalSnapshot('before-rename');
+
+        // 最高記録は記録を動かす前に計算する
+        this.renamePersonalBest(
+            sourceKeys.map(key => ({ key, name: oldName })),
+            targetKeys.map(key => ({ key, name: newName })),
+            newShared ? newName : `${newName}@${day}`,
+            hasTarget
+        );
+
+        Object.values(records).forEach(dayEntries => {
+            days.forEach(d => {
+                const entries = dayEntries[d];
+                // 同じ日に両方の記録がある場合は上書きせず、旧名の記録をそのまま残す
+                if (!entries || entries[newName] !== undefined) return;
+                const found = sourceNames.find(n => entries[n] !== undefined);
+                if (!found) return;
+                dayEntries[d] = Object.fromEntries(Object.entries(entries).map(([n, data]) => [n === found ? newName : n, data]));
+            });
+        });
+        localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(records));
+        this.renameDraftEntries(sourceNames, newName, days);
+        if (newShared && !newAlreadyShared) {
+            localStorage.setItem(STORAGE_KEYS.SHARED_NAMES, JSON.stringify([...getRenamedSharedNames(), newName]));
+        }
+
+        renameSlot(exercise, altIndex);
+        if (oldShared) {
+            allDays.forEach(d => (menu[d]?.exercises || []).forEach(other => {
+                if (other.name === oldName) renameSlot(other, null);
+                const i = (other.alternatives || []).indexOf(oldName);
+                if (i >= 0) renameSlot(other, i);
+            }));
         }
         this.setMenu(menu);
+        return { carried: true, sourceNames, days };
+    }
+
+    renameDraftEntries(sourceNames, newName, days) {
+        const drafts = this.readJson(STORAGE_KEYS.DRAFTS, {});
+        const isBlank = entry => !entry || (!entry.weight && countFilledSets(entry) === 0);
+        let changed = false;
+        days.forEach(d => {
+            const draft = drafts[d];
+            const found = draft && sourceNames.find(n => draft[n] !== undefined);
+            if (!found || !isBlank(draft[newName])) return;
+            draft[newName] = draft[found];
+            delete draft[found];
+            changed = true;
+        });
+        if (changed) localStorage.setItem(STORAGE_KEYS.DRAFTS, JSON.stringify(drafts));
+    }
+
+    // 改名に合わせて最高記録の基準値を付け替える。
+    // 変更先にも記録がある場合は、両方の「これまでの最高」が下がらないようにまとめる。
+    renamePersonalBest(sources, targets, targetKey, hasTarget) {
+        const all = this.getPersonalBests();
+        const parts = [...sources, ...targets].map(({ key, name }) => ({ key, name, base: all[key] }));
+        const bases = parts.filter(p => p.base);
+        if (bases.length === 0) return;
+
+        let merged = bases[0].base;
+        if (hasTarget) {
+            // まとめた後は since 以前の記録を見なくなるので、それまでの最高は基準値に含めておく
+            const since = bases.map(p => p.base.since || '').sort().pop();
+            const best = [];
+            const consider = (pairs) => pairs.forEach((pair, i) => {
+                if (isBetterSet(pair, best[i])) best[i] = { weight: pair.weight ?? null, reps: pair.reps };
+            });
+            parts.forEach(({ key, name, base }) => {
+                consider(base?.sets || []);
+                const onlyDay = key.includes('@') ? Number(key.slice(key.lastIndexOf('@') + 1)) : null;
+                this.getExerciseHistory(name, null, onlyDay)
+                    .filter(h => h.date <= since && (!base || h.date > (base.since || '')))
+                    .forEach(h => consider(recordSetPairs(h.data)));
+            });
+            const manual = bases.some(p => p.base.manual);
+            merged = { sets: Array.from(best, p => p || { weight: null, reps: null }), since, ...(manual && { manual: true }) };
+        }
+
+        parts.forEach(p => delete all[p.key]);
+        all[targetKey] = merged;
+        localStorage.setItem(STORAGE_KEYS.PERSONAL_BESTS, JSON.stringify(all));
+    }
+
+    // メニュー枠内の1種目（メインまたは代替）を削除する。
+    // メインを消す場合は先頭の代替をメインに繰り上げ、代替が無ければ枠ごと削除する。
+    // 該当種目の下書き（セット記録）も一緒に消す。
+    removeExerciseVariant(dayIndex, exerciseId, variantName) {
+        const menu = this.getMenu();
+        const exercises = menu[dayIndex]?.exercises;
+        const exercise = exercises?.find(e => e.id === exerciseId);
+        if (!exercise) return;
+        const alts = Array.isArray(exercise.alternatives) ? exercise.alternatives : [];
+        const altIdx = alts.indexOf(variantName);
+        if (altIdx >= 0) {
+            alts.splice(altIdx, 1);
+            exercise.altNoteKeys?.splice(altIdx, 1);
+            exercise.alternatives = alts;
+            if (exercise.altWeights) delete exercise.altWeights[variantName];
+        } else if (alts.length) {
+            const next = alts.shift();
+            exercise.name = next;
+            // 繰り上げた代替種目は自分のメモを引き継ぐ（消したメインのメモは引き継がない）
+            exercise.noteKey = exercise.altNoteKeys?.shift() || newExerciseNoteKey(exercise.id);
+            exercise.alternatives = alts;
+            if (exercise.altWeights && Object.prototype.hasOwnProperty.call(exercise.altWeights, next)) {
+                exercise.weight = exercise.altWeights[next];
+                delete exercise.altWeights[next];
+            }
+        } else {
+            menu[dayIndex].exercises = exercises.filter(e => e.id !== exerciseId);
+        }
+        this.setMenu(menu);
+
+        const drafts = this.readJson(STORAGE_KEYS.DRAFTS, {});
+        if (drafts[dayIndex] && Object.hasOwn(drafts[dayIndex], variantName)) {
+            delete drafts[dayIndex][variantName];
+            localStorage.setItem(STORAGE_KEYS.DRAFTS, JSON.stringify(drafts));
+        }
     }
 
     deleteExercise(dayIndex, exerciseId) {
@@ -382,6 +579,44 @@ class Storage {
             });
         });
         return list.sort((a, b) => b.dateStr.localeCompare(a.dateStr) || b.dayIndex - a.dayIndex);
+    }
+
+    // 種目ごとのメモ。種目名ではなくメモ用キーで持つので、名前を変えても残る。
+    // メイン（variantIndex 0）＝ noteKey（無ければ種目ID）、代替種目 ＝ altNoteKeys（alternatives と同じ並び）
+    getExerciseNotes() {
+        return this.readJson(STORAGE_KEYS.EXERCISE_NOTES, {}) || {};
+    }
+
+    getExerciseNoteKey(exercise, variantIndex) {
+        if (variantIndex === 0) return exercise.noteKey || exercise.id;
+        return exercise.altNoteKeys?.[variantIndex - 1] || null;
+    }
+
+    getExerciseNote(dayIndex, exerciseId, variantIndex) {
+        const exercise = this.getExercisesForDay(dayIndex).find(e => e.id === exerciseId);
+        const key = exercise && this.getExerciseNoteKey(exercise, variantIndex);
+        return (key && this.getExerciseNotes()[key]?.text) || '';
+    }
+
+    saveExerciseNote(dayIndex, exerciseId, variantIndex, text) {
+        const menu = this.getMenu();
+        const exercise = menu[dayIndex]?.exercises?.find(e => e.id === exerciseId);
+        if (!exercise) return;
+
+        let key = this.getExerciseNoteKey(exercise, variantIndex);
+        if (!key) {
+            if (!text.trim()) return;
+            key = newExerciseNoteKey(exerciseId);
+            exercise.altNoteKeys = exercise.altNoteKeys || [];
+            exercise.altNoteKeys[variantIndex - 1] = key;
+            this.setMenu(menu);
+        }
+
+        const notes = this.getExerciseNotes();
+        if (text.trim()) notes[key] = { text, updatedAt: Date.now() };
+        else delete notes[key];
+        localStorage.setItem(STORAGE_KEYS.EXERCISE_NOTES, JSON.stringify(notes));
+        this.notifyChanged();
     }
 
     // 記録関連
@@ -502,7 +737,8 @@ class Storage {
         return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
     }
 
-    setPersonalBestBase(exerciseName, sets, since, dayIndex) {
+    // manual: ユーザーが画面で指定した値。since 以前の記録は併記（2件目）にも使わない
+    setPersonalBestBase(exerciseName, sets, since, dayIndex, manual = false) {
         if (!exerciseName) return;
         const key = personalBestKey(exerciseName, dayIndex);
         const all = this.getPersonalBests();
@@ -512,14 +748,15 @@ class Storage {
             return { weight: Number.isNaN(w) ? null : w, reps: Number.isNaN(r) ? null : r };
         });
         while (clean.length > 0 && clean[clean.length - 1].reps == null) clean.pop();
-        all[key] = { sets: clean, since: since || '' };
+        all[key] = { sets: clean, since: since || '', ...(manual && { manual: true }) };
         localStorage.setItem(STORAGE_KEYS.PERSONAL_BESTS, JSON.stringify(all));
         this.notifyChanged();
     }
 
     // セット番号ごとの最高記録を返す。各セットの最高は「実際に同じセットで出した重量と回数の組」で、
     // 重量優先で比較する（重量と回数を別々の日から寄せ集めない）。
-    // 戻り値: [{ weight, reps, date } | null]。何も無ければ null。
+    // 戻り値: [{ weight, reps, date, alt? } | null]。何も無ければ null。
+    // alt は「最高記録より軽いが回数が ALT_BEST_REPS_GAP 以上多い」記録のうち一番重いもの（{ weight, reps, date }）。
     // dayIndex を渡すと、曜日ごとに分ける種目はその曜日の記録・基準値だけで判定する。
     getBestSetPairs(exerciseName, excludeDateStr, dayIndex) {
         if (!exerciseName) return null;
@@ -531,11 +768,28 @@ class Storage {
             if (pair && pair.reps != null) best[i] = { weight: pair.weight ?? null, reps: pair.reps, date: since || null };
         });
 
-        this.getExerciseHistory(exerciseName, excludeDateStr, historyDayFilter(exerciseName, dayIndex)).forEach(({ date, data }) => {
+        const history = this.getExerciseHistory(exerciseName, excludeDateStr, historyDayFilter(exerciseName, dayIndex));
+        history.forEach(({ date, data }) => {
             if (base && date <= since) return;
             recordSetPairs(data).forEach((pair, i) => {
                 if (isBetterSet(pair, best[i])) best[i] = { ...pair, date };
             });
+        });
+
+        // 併記する記録は過去のすべての記録から探す（基準日より前の記録も対象。手動で指定した場合は除く）
+        best.forEach((top, i) => {
+            let alt = null;
+            const consider = (pair, date) => {
+                if (!pair || pair.reps == null) return;
+                if ((pair.weight ?? 0) >= (top.weight ?? 0) || pair.reps < top.reps + ALT_BEST_REPS_GAP) return;
+                if (isBetterSet(pair, alt)) alt = { weight: pair.weight ?? null, reps: pair.reps, date };
+            };
+            consider(base?.sets?.[i], since || null);
+            history.forEach(({ date, data }) => {
+                if (base?.manual && date <= since) return;
+                consider(recordSetPairs(data)[i], date);
+            });
+            if (alt) top.alt = alt;
         });
 
         if (best.length === 0) return null;

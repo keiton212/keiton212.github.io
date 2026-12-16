@@ -1,10 +1,11 @@
-const CACHE_NAME = 'gym-tracker-v65';
+const CACHE_NAME = 'gym-tracker-v69';
 const urlsToCache = [
     './',
     './index.html',
     './voice-test.html',
     './css/voice-test.css',
     './css/style.css',
+    './css/style.css?v=69',
     './js/ai-voice-config.js',
     './js/ai-voice-model.js',
     './js/ai-voice-db.js',
@@ -16,8 +17,9 @@ const urlsToCache = [
     './js/gym-native-audio.js',
     './js/voice-form-sync.js',
     './js/voice-workout.js',
-    './js/voice-workout.js?v=50',
+    './js/voice-workout.js?v=51',
     './js/storage.js',
+    './js/storage.js?v=69',
     './js/utils.js',
     './js/milestones.js',
     './js/migration.js',
@@ -28,10 +30,12 @@ const urlsToCache = [
     './js/vendor/Sortable.min.js',
     './js/reorder.js',
     './js/notes.js',
+    './js/exercise-notes.js',
     './js/menu.js',
     './js/lockscreen.js',
     './js/focus.js',
     './js/main.js',
+    './js/main.js?v=69',
     './manifest.json'
 ];
 

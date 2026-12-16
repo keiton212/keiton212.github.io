@@ -173,6 +173,25 @@
 
         persist() { return this.db.put('sessions', this.session); },
 
+        // 種目名の変更に合わせ、保存前の録音セッションが持つ種目名も直す（旧名のままだと旧名の種目が復活する）
+        async renameExercise(oldNames, newName, days) {
+            if (!this.db) return;
+            const swap = name => oldNames.includes(name) ? newName : name;
+            const apply = session => {
+                if (!session?.state || session.finalized || !days.includes(Number(session.dayIndex))) return false;
+                const state = session.state;
+                state.sets.forEach(set => { set.name = swap(set.name); });
+                state.current = swap(state.current);
+                state.names = [...new Set((state.names || []).map(swap))];
+                state.novelNames = (state.novelNames || []).map(swap);
+                return true;
+            };
+            if (apply(this.session)) await this.persist();
+            for (const session of await this.db.all('sessions')) {
+                if (session.id !== this.session?.id && apply(session)) await this.db.put('sessions', session);
+            }
+        },
+
         setStatus(text) {
             const el = $('voiceStatus');
             if (el) el.textContent = text;

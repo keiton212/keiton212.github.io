@@ -13,7 +13,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%231f2937' width='192' height='192'/><text x='50%' y='50%' font-size='120' fill='white' text-anchor='middle' dominant-baseline='middle' font-weight='bold'>💪</text></svg>">
     <link rel="icon" type="image/png" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%231f2937' width='192' height='192'/><text x='50%' y='50%' font-size='120' fill='white' text-anchor='middle' dominant-baseline='middle' font-weight='bold'>💪</text></svg>">
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=69">
 </head>
 <body>
     <!-- ホーム画面 -->
@@ -66,6 +66,7 @@
                 <button id="timerPauseBtn" class="btn-secondary" style="display:none;">一時停止</button>
                 <button id="timerResetBtn" class="btn-secondary">リセット</button>
             </div>
+            <div id="restBar" class="rest-bar"></div>
         </div>
 
         <button id="focusModeBtn" class="btn-primary">🔥 集中モードで記録</button>
@@ -188,6 +189,7 @@
         </div>
 
         <div class="focus-card">
+            <button type="button" id="focusExerciseNoteBtn" class="btn-exercise-note">📝</button>
             <div id="focusSetLabel" class="focus-set-label">セット 1 / 3</div>
             <h2 id="focusExerciseName" class="focus-exercise-name">種目名</h2>
             <div id="focusChoiceHint" class="focus-choice-hint"></div>
@@ -283,6 +285,15 @@
         </div>
     </div>
 
+    <div id="exerciseNoteSheet" class="memo-sheet-overlay exercise-note-overlay" hidden>
+        <div class="memo-sheet exercise-note-sheet" role="dialog" aria-modal="true" aria-labelledby="exerciseNoteTitle">
+            <h2 id="exerciseNoteTitle">種目メモ</h2>
+            <textarea id="exerciseNoteText" class="memo-textarea" rows="4" placeholder="フォーム、マシンの設定、グリップ幅など" aria-labelledby="exerciseNoteTitle"></textarea>
+            <p class="exercise-note-hint">自動保存され、次回もこの種目で見られます</p>
+            <button type="button" id="exerciseNoteClose" class="btn-primary">閉じる</button>
+        </div>
+    </div>
+
     <div id="recoveryOverlay" class="recovery-overlay" hidden>
         <div class="recovery-box" role="dialog" aria-modal="true" aria-labelledby="recoveryTitle">
             <h2 id="recoveryTitle">データを復元できます</h2>
@@ -292,7 +303,7 @@
         </div>
     </div>
 
-    <script src="js/storage.js"></script>
+    <script src="js/storage.js?v=69"></script>
     <script src="js/utils.js"></script>
     <script src="js/milestones.js"></script>
     <script src="js/migration.js"></script>
@@ -303,6 +314,7 @@
     <script src="js/vendor/Sortable.min.js"></script>
     <script src="js/reorder.js"></script>
     <script src="js/notes.js"></script>
+    <script src="js/exercise-notes.js"></script>
     <script src="js/menu.js"></script>
     <script src="js/lockscreen.js"></script>
     <script src="js/focus.js"></script>
@@ -313,7 +325,7 @@
     <script src="js/ai-voice-history.js"></script>
     <script src="js/gym-native-audio.js"></script>
     <script src="js/voice-form-sync.js"></script>
-    <script src="js/voice-workout.js?v=50"></script>
-    <script src="js/main.js"></script>
+    <script src="js/voice-workout.js?v=51"></script>
+    <script src="js/main.js?v=69"></script>
 </body>
 </html>

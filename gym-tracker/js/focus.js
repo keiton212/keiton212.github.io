@@ -219,6 +219,12 @@ class FocusMode {
             splitBox.querySelectorAll('.focus-choice-split-option').forEach(btn => btn.addEventListener('click', () => selectChoice(btn.dataset.choice)));
         }
 
+        const noteBtn = document.getElementById('focusExerciseNoteBtn');
+        if (noteBtn) {
+            const variantIndex = Math.max(0, [...card.querySelectorAll('.exercise-variant')].indexOf(variant));
+            ExerciseNotes.setTarget(noteBtn, this.dayIndex, ex.id, variantIndex);
+        }
+
         const nameEl = document.getElementById('focusExerciseName');
         nameEl.classList.toggle('focus-exercise-name-changeable', hasChoice);
         nameEl.onclick = hasChoice ? () => { delete this.selectedNames[ex.id]; this.render(); } : null;
